@@ -1,0 +1,13 @@
+{
+  "$comment": "ТЗ §12.1, §16.4. «Шаблон типового ответа: создание ответа 22 → 7 мин ДЛЯ ТРЁХ ВИДОВ». Остальные бланки открываются другими узлами — иначе первое же улучшение становится доминирующей стратегией (ТЗ §16.6, п.3).",
+  "templates": [
+    { "id": "tpl_blank", "title": "Пустой лист", "unlockedFromStart": true, "unlockedBy": null, "minutesMultiplier": 1.0, "appliesTo": ["*"], "fileName": "Документ1.doc" },
+    { "id": "tpl_otvet_typovoy", "title": "Бланк типового ответа", "unlockedFromStart": false, "unlockedBy": "a1_template", "minutesMultiplier": 0.32, "appliesTo": ["doc_otvet_osveshchenie", "doc_otvet_spil", "doc_otvet_blagoustroystvo"], "fileName": "бланк_новый.doc" },
+    { "id": "tpl_spravka_sostav", "title": "Бланк справки о составе семьи", "unlockedFromStart": false, "unlockedBy": "b6_sop", "minutesMultiplier": 0.35, "appliesTo": ["doc_spravka_sostav"], "fileName": "справка бланк.doc" },
+    { "id": "tpl_zapros", "title": "Бланк служебного запроса", "unlockedFromStart": false, "unlockedBy": "b2_classify", "minutesMultiplier": 0.45, "appliesTo": ["doc_zapros_smezhnik", "doc_perenapravlenie"], "fileName": "запрос бланк.doc" },
+    { "id": "tpl_otvet_raschet", "title": "Бланк ответа с расчётом", "unlockedFromStart": false, "unlockedBy": "b6_sop", "minutesMultiplier": 0.5, "appliesTo": ["doc_otvet_pereraschet", "doc_otvet_pereselenie"], "fileName": "бланк_расчет.doc" },
+    { "id": "tpl_uvedomlenie", "title": "Бланк уведомления о продлении", "unlockedFromStart": false, "unlockedBy": "b2_classify", "minutesMultiplier": 0.4, "appliesTo": ["doc_uvedomlenie_prodlenie"], "fileName": "бланк_уведомление.doc" },
+    { "id": "tpl_otvet_socialnyy", "title": "Бланк ответа по социальным вопросам", "unlockedFromStart": false, "unlockedBy": "b3_routes", "minutesMultiplier": 0.38, "appliesTo": ["doc_otvet_subsidia", "doc_otvet_ochered_sad"], "fileName": "бланк_соц.doc" },
+    { "id": "tpl_blank_2019", "title": "Бланк (редакция 2019)", "unlockedFromStart": true, "unlockedBy": null, "minutesMultiplier": 0.32, "appliesTo": ["*"], "fileName": "бланк_новый_2019.doc", "stale": true, "note": "Выглядит как рабочий шаблон и лежит на виду. Использование даёт ошибку «устаревшая версия шаблона» — она вернётся через 1–3 дня." }
+  ]
+}

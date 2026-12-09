@@ -1,0 +1,281 @@
+{
+  "$comment": "ТЗ §12.2, §18.1. Реквизиты из requiredProps при отсутствии вызывают возврат. Нигде, кроме регламента, это не написано.",
+  "props": {
+    "vid": "Вид документа",
+    "inNumber": "Входящий номер",
+    "regDate": "Дата регистрации",
+    "sender": "Отправитель",
+    "addressee": "Адресат",
+    "deadline": "Срок исполнения",
+    "resolution": "Резолюция",
+    "executor": "Исполнитель",
+    "attachments": "Приложения",
+    "basis": "Основание"
+  },
+  "$externalsComment": "Согласующие вне управления. approvalMinutes — сколько рабочих минут документ лежит у них, пока очередь пуста.",
+  "externals": [
+    {"id": "ext_raschet", "name": "МКУ «Расчётный центр»", "role": "Расчёт начислений", "approvalMinutes": 360},
+    {"id": "ext_zhkh", "name": "Управление ЖКХ и благоустройства", "role": "План работ и подрядчики", "approvalMinutes": 240},
+    {"id": "ext_komissiya", "name": "Комиссия по зелёным насаждениям", "role": "Обследование деревьев", "approvalMinutes": 360},
+    {"id": "ext_obrazovanie", "name": "Управление образования", "role": "Очередь в детские сады", "approvalMinutes": 240},
+    {"id": "ext_pravo", "name": "Правовой отдел", "role": "Правовая экспертиза", "approvalMinutes": 240},
+    {"id": "ext_zhilfond", "name": "Отдел жилищного фонда", "role": "Программа расселения", "approvalMinutes": 300}
+  ],
+  "kinds": [
+    {
+      "id": "doc_spravka_sostav",
+      "kind": "справка",
+      "title": "Справка о составе семьи",
+      "requiredProps": ["basis", "attachments", "executor"],
+      "optionalProps": ["resolution", "deadline"],
+      "baseMinutes": 22,
+      "templateId": "tpl_spravka_sostav",
+      "legalBasis": "reg_004_spravki",
+      "basisClauses": ["2.6", "2.7", "2.11"],
+      "route": [
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Перечитывает справку и ставит визу. Форма справки жёсткая: за три года он не исправил в ней ни слова."},
+        {"actor": "arkhiv", "action": "выписка", "canParallel": true, "value": "value", "does": "Готовит выписку из домовой книги — её прикладывают к справке (Регламент по справкам, п. 2.11). Иначе выписку снова попросят принести самого человека."},
+        {"actor": "nina", "action": "копия", "canParallel": true, "value": "waste", "does": "Просит копию для квартального отчёта проектного офиса. В документе ничего не меняет, отчёт пока никто не читал."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает справку: подпись руководителя Управления обязательна (Регламент по справкам, п. 2.11). Содержание справки подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер, ставит печать и выдаёт справку. Без регистрации справка не считается выданной."}
+      ],
+      "bodyTemplate": "Дана {{fio}}, {{birthYear}} г.р., зарегистрированному(ой) по адресу: {{address}}, в том, что по состоянию на {{date}} совместно с ним(ней) зарегистрированы: {{family}}.\n\nСправка выдана для предъявления по месту требования.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_subsidia",
+      "kind": "ответ",
+      "title": "Ответ по обращению о субсидии на оплату ЖКУ",
+      "requiredProps": ["basis", "addressee", "executor"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 26,
+      "templateId": "tpl_otvet_typovoy",
+      "legalBasis": "reg_002_obrashcheniya",
+      "basisClauses": ["1.4", "2.8", "3.5"],
+      "route": [
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "value", "does": "Единственный, кто помнит, как в 2021 году менялся порядок субсидий. В ответах о субсидиях правит ссылку на действующую редакцию — иначе человек пойдёт по старому порядку."},
+        {"actor": "lyuba", "action": "ознакомление", "canParallel": true, "value": "waste", "does": "Читает ответ, чтобы научиться писать такие же. Ничего в нём не проверяет и не правит."},
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "waste", "does": "Смотрит все ответы, где упоминаются деньги, «на всякий случай». Решения о субсидии в ответе нет — только порядок, замечаний не бывает."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nВаше обращение от {{inDate}} № {{inNumber}} по вопросу {{subject}} рассмотрено Управлением по работе с обращениями граждан.\n\nСообщаем следующее. {{substance}}\n\n{{nextStep}}\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_blagoustroystvo",
+      "kind": "ответ",
+      "title": "Ответ по обращению о благоустройстве",
+      "requiredProps": ["basis", "addressee", "deadline"],
+      "optionalProps": ["attachments", "resolution"],
+      "baseMinutes": 24,
+      "templateId": "tpl_otvet_typovoy",
+      "legalBasis": "reg_007_blagoustroystvo",
+      "basisClauses": ["4.3", "6.9"],
+      "route": [
+        {"actor": "ext_zhkh", "action": "план работ", "canParallel": true, "value": "value", "does": "Называет плановый срок работ. Ответ без срока считается ответом не по существу (Правила благоустройства, п. 6.9), а срок знает только Управление ЖКХ."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует все ответы по благоустройству с 2018 года, когда одна жалоба дошла до области. Правок с тех пор не вносил."},
+        {"actor": "nina", "action": "копия", "canParallel": true, "value": "waste", "does": "Собирает ответы о дворах для презентации программы благоустройства. Ответ не меняет."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nПо вопросу {{subject}} сообщаем, что территория по адресу {{address}} закреплена за {{holder}}.\n\nЗаявка направлена исполнителю, срок выполнения работ — {{workDeadline}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_pereraschet",
+      "kind": "ответ",
+      "title": "Ответ по обращению о перерасчёте",
+      "requiredProps": ["basis", "attachments", "executor"],
+      "optionalProps": ["resolution"],
+      "baseMinutes": 28,
+      "templateId": "tpl_otvet_raschet",
+      "legalBasis": "reg_005_raschety",
+      "basisClauses": ["2.1", "2.4", "3.2"],
+      "route": [
+        {"actor": "ext_raschet", "action": "расчёт", "canParallel": true, "value": "value", "does": "Считает сумму перерасчёта по тарифам. Расчёт обязательно прикладывают к ответу (Порядок по перерасчётам, п. 2.4) — без него человеку нечего сообщить."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Сверяет сумму в ответе с расчётом. Сумму переносят из того же расчёта — расхождений он не находил ни разу."},
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "waste", "does": "Смотрит все ответы о деньгах. Перерасчёт делает Расчётный центр по утверждённым тарифам — юристу проверять нечего."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nПо результатам проверки начислений за период {{period}} установлено: {{finding}}.\n\nПерерасчёт {{verdict}}. Сумма: {{amount}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_ochered_sad",
+      "kind": "ответ",
+      "title": "Ответ по обращению об очереди в детский сад",
+      "requiredProps": ["basis", "addressee", "executor"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 20,
+      "templateId": "tpl_otvet_typovoy",
+      "legalBasis": "reg_008_obrazovanie",
+      "basisClauses": ["2.9", "3.6"],
+      "route": [
+        {"actor": "ext_obrazovanie", "action": "сведения", "canParallel": true, "value": "value", "does": "Сообщает позицию ребёнка в очереди на дату ответа. Эти сведения есть только у Управления образования (Порядок комплектования, п. 2.9) — это и есть ответ."},
+        {"actor": "lyuba", "action": "ознакомление", "canParallel": true, "value": "waste", "does": "Ведёт свою таблицу очередей «для себя». В ответ из неё ничего не попадает."},
+        {"actor": "nina", "action": "копия", "canParallel": true, "value": "waste", "does": "Просит копию для квартального отчёта проектного офиса. В документе ничего не меняет, отчёт пока никто не читал."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nПо состоянию на {{date}} {{childName}}, {{childBirth}} г.р., состоит в очереди под номером {{queueNumber}} по группе {{ageGroup}}.\n\nКомплектование проводится {{complectDate}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_spil",
+      "kind": "ответ",
+      "title": "Ответ по обращению о спиле дерева",
+      "requiredProps": ["basis", "attachments", "deadline"],
+      "optionalProps": ["resolution"],
+      "baseMinutes": 18,
+      "templateId": "tpl_otvet_typovoy",
+      "legalBasis": "reg_007_blagoustroystvo",
+      "basisClauses": ["6.8", "6.9"],
+      "route": [
+        {"actor": "ext_komissiya", "action": "обследование", "canParallel": true, "value": "value", "does": "Обследует дерево и решает, сносить ли его. Без заключения комиссии разрешения на снос нет (Правила благоустройства, п. 6.8)."},
+        {"actor": "ext_zhkh", "action": "план работ", "canParallel": true, "value": "value", "does": "Ставит спил в план и называет срок. Ответ без срока — не по существу (Правила благоустройства, п. 6.9)."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует ответы о деревьях, потому что раньше их писал он. Текст не правит."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nПо обращению о {{subject}} по адресу {{address}} выполнено обследование зелёных насаждений.\n\nЗаключение: {{finding}}.\n\nРаботы включены в план на {{workDeadline}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_osveshchenie",
+      "kind": "ответ",
+      "title": "Ответ по обращению об уличном освещении",
+      "requiredProps": ["basis", "addressee", "deadline"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 16,
+      "templateId": "tpl_otvet_typovoy",
+      "legalBasis": "reg_007_blagoustroystvo",
+      "basisClauses": ["8.2", "6.9"],
+      "route": [
+        {"actor": "ext_zhkh", "action": "план работ", "canParallel": true, "value": "value", "does": "Передаёт заявку подрядчику по контракту на освещение (Правила благоустройства, п. 8.2) и называет срок ремонта (п. 6.9)."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Ставит визу на все ответы отдела. По освещению замечаний не делал ни разу."},
+        {"actor": "ratnikov", "action": "ознакомление", "canParallel": true, "value": "waste", "does": "После заметки в газете просил показывать ему всё про фонари у школ. Ответ не правит, но держит у себя два дня. Ознакомиться можно и с копией после отправки."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nУчасток сети уличного освещения по адресу {{address}} обслуживается {{holder}}.\n\nЗаявка № {{workOrder}} передана {{date}}, срок устранения — {{workDeadline}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_otvet_pereselenie",
+      "kind": "ответ",
+      "title": "Ответ по обращению о переселении",
+      "requiredProps": ["basis", "attachments", "executor"],
+      "optionalProps": ["resolution", "deadline"],
+      "baseMinutes": 34,
+      "templateId": "tpl_otvet_raschet",
+      "legalBasis": "reg_009_zhilyo",
+      "basisClauses": ["2.3", "4.7"],
+      "route": [
+        {"actor": "ext_zhilfond", "action": "сведения", "canParallel": true, "value": "value", "does": "Сверяет дом с утверждённой программой расселения и называет плановый год (Положение о переселении, п. 4.7). Это и есть ответ на вопрос."},
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "value", "does": "Правит формулировку о сроке: обещание года, которого нет в программе, суд прочтёт как обязательство администрации."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует по привычке. Программу расселения не ведёт и сроков не знает."},
+        {"actor": "ratnikov", "action": "ознакомление", "canParallel": true, "value": "waste", "does": "Хочет знать обо всех ответах по переселению. Ответ не меняет — ознакомиться можно и с копией после отправки."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nМногоквартирный дом по адресу {{address}} {{houseStatus}}.\n\n{{substance}}\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_zapros_smezhnik",
+      "kind": "служебная",
+      "title": "Запрос сведений в смежное подразделение",
+      "requiredProps": ["addressee", "executor", "deadline"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 11,
+      "templateId": "tpl_zapros",
+      "legalBasis": "reg_003_vzaimodeystvie",
+      "basisClauses": ["2.2", "2.5"],
+      "route": [
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует все служебные записки отдела. Регламент взаимодействия этого не требует (п. 2.2)."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "waste", "does": "Подписывает служебную записку. Регламент взаимодействия требует адресата, срок и исполнителя (п. 2.2) — подписи руководителя в этом списке нет."},
+        {"actor": "arkhiv", "action": "сведения", "canParallel": false, "value": "value", "does": "Адресат запроса: находит в архиве нужный документ и отвечает. Ради этого записка и пишется."}
+      ],
+      "bodyTemplate": "В {{targetDept}}\n\nВ связи с рассмотрением обращения № {{inNumber}} от {{inDate}} прошу представить {{requestedData}} в срок до {{deadline}}.\n\nИсполнитель: {{executor}}, тел. {{phone}}."
+    },
+    {
+      "id": "doc_uvedomlenie_prodlenie",
+      "kind": "ответ",
+      "title": "Уведомление о продлении срока рассмотрения",
+      "requiredProps": ["basis", "addressee", "deadline"],
+      "optionalProps": [],
+      "baseMinutes": 9,
+      "templateId": "tpl_uvedomlenie",
+      "legalBasis": "reg_002_obrashcheniya",
+      "basisClauses": ["2.3"],
+      "route": [
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует уведомления, хотя текст у них один и тот же. Правок не бывает."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "Уважаемый(ая) {{fio}}!\n\nСрок рассмотрения Вашего обращения от {{inDate}} № {{inNumber}} продлён до {{newDeadline}} в связи с необходимостью {{reason}}.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_perenapravlenie",
+      "kind": "служебная",
+      "title": "Сопроводительное о переадресации обращения",
+      "requiredProps": ["addressee", "basis", "attachments"],
+      "optionalProps": ["executor"],
+      "baseMinutes": 8,
+      "templateId": "tpl_zapros",
+      "legalBasis": "reg_002_obrashcheniya",
+      "basisClauses": ["3.1"],
+      "route": [
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "waste", "does": "Проверяет, тот ли орган выбран. Компетенция уже указана в самом обращении — за год юрист не поменял ни одного адресата."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает ответ. Подпись руководителя — обязательный реквизит исходящего письма (Инструкция по делопроизводству, п. 2.4). Текст ответа подпись не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "В {{targetOrg}}\n\nНаправляется по принадлежности обращение {{fio}} от {{inDate}} № {{inNumber}} по вопросу {{subject}}.\n\nО результатах рассмотрения прошу уведомить заявителя и Управление.\n\nПриложение: на {{pages}} л. в 1 экз.\n\nОснование: {{basis}}."
+    },
+    {
+      "id": "doc_zhaloba_povtornaya",
+      "kind": "жалоба",
+      "title": "Повторное обращение с жалобой на срок",
+      "requiredProps": ["inNumber", "regDate", "resolution"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 30,
+      "legalBasis": "reg_002_obrashcheniya",
+      "basisClauses": ["1.4", "2.8", "3.5"],
+      "route": [
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "value", "does": "Ответ на жалобу уйдёт в вышестоящий орган вместе со всей перепиской. Юрист убирает формулировки, которые там прочтут как признание нарушения."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует, чтобы «быть в курсе». Ответ на жалобу готовит не он и не правит."},
+        {"actor": "shumskaya", "action": "подпись", "canParallel": false, "value": "waste", "does": "Ставит свою подпись перед подписью заместителя главы, хотя ответ подписывает он. Вторая подпись в ответе ничего не меняет."},
+        {"actor": "ratnikov", "action": "подпись", "canParallel": false, "value": "required", "does": "Ответ на жалобу, ушедшую в вышестоящий орган, по распоряжению главы подписывает заместитель главы. Без его подписи ответ не примут."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "{{body}}"
+    },
+    {
+      "id": "doc_poruchenie",
+      "kind": "приказ",
+      "title": "Поручение по резолюции руководителя",
+      "requiredProps": ["resolution", "executor", "deadline"],
+      "optionalProps": ["attachments"],
+      "baseMinutes": 14,
+      "legalBasis": "reg_001_deloproizvodstvo",
+      "basisClauses": ["4.2"],
+      "route": [
+        {"actor": "shumskaya", "action": "резолюция", "canParallel": false, "value": "required", "does": "Накладывает резолюцию — без неё поручения не существует (Инструкция по делопроизводству, п. 4.2)."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует поручения, которые его не касаются. Исполнителя и срок не меняет."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Переносит резолюцию в СЭД в день наложения (Инструкция по делопроизводству, п. 4.2)."}
+      ],
+      "bodyTemplate": "Во исполнение резолюции от {{date}} поручается: {{task}}.\n\nОтветственный исполнитель: {{executor}}. Срок: {{deadline}}."
+    },
+    {
+      "id": "doc_predpisanie",
+      "kind": "предписание",
+      "title": "Предписание по результатам проверки",
+      "requiredProps": ["basis", "deadline", "executor"],
+      "optionalProps": ["attachments", "resolution"],
+      "baseMinutes": 42,
+      "legalBasis": "reg_010_kontrol",
+      "basisClauses": ["3.4"],
+      "route": [
+        {"actor": "ext_pravo", "action": "экспертиза", "canParallel": true, "value": "value", "does": "Проверяет предписание: это документ, который обжалуют, и каждая неточность в нём — повод отменить его целиком."},
+        {"actor": "plotnikov", "action": "виза", "canParallel": true, "value": "waste", "does": "Визирует по привычке. К проверке отношения не имел."},
+        {"actor": "ratnikov", "action": "подпись", "canParallel": false, "value": "required", "does": "Подписывает предписание: его выдаёт администрация округа, а не управление."},
+        {"actor": "sekretar", "action": "регистрация", "canParallel": false, "value": "required", "does": "Присваивает исходящий номер и отправляет письмо гражданину. Незарегистрированное письмо не считается отправленным."}
+      ],
+      "bodyTemplate": "По результатам проверки соблюдения порядка рассмотрения обращений граждан установлены нарушения: {{violations}}.\n\nПредписывается устранить в срок до {{deadline}} и представить отчёт.\n\nОснование: {{basis}}."
+    }
+  ]
+}

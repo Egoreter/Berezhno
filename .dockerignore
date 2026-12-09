@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-web
+data
+.env
+.secrets
+.git
+.vite
+test-results
+playwright-report
+*.exe
+*.pptx
+*.bat
+launcher
+docs
+scripts
+berezhlivy-kabinet-GDD.md

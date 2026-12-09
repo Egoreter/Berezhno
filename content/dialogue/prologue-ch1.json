@@ -1,0 +1,143 @@
+{
+  "$comment": "ТЗ §5. Регистр: Нина не объясняет — спрашивает и замеряет. Ни одной реплики, формулирующей мораль сцены.",
+  "scenes": [
+    {
+      "id": "sc_prologue_morning",
+      "trigger": { "chapter": "prologue", "day": 1, "minute": 0 },
+      "lines": [
+        { "speaker": "lyuba", "text": "Ой, ты сел. Хорошо." },
+        { "speaker": "lyuba", "text": "Валентина Игоревна до двадцать шестого. Там у неё всё в «Векторе», ты разберёшься." },
+        { "speaker": "lyuba", "text": "Пароль на бумажке под клавиатурой. Не я клеила." }
+      ]
+    },
+    {
+      "id": "sc_prologue_lyuba",
+      "trigger": { "chapter": "prologue", "day": 1, "minute": 85 },
+      "lines": [
+        { "speaker": "lyuba", "stage": "не поднимая головы от монитора", "text": "Ой, а Селиверстова — это к тебе теперь." },
+        { "speaker": "player", "text": "Кто?" },
+        { "speaker": "lyuba", "text": "Ну Селиверстова. Которая звонит." },
+        { "speaker": "none", "stage": "телефон на столе игрока звонит", "text": "" },
+        { "speaker": "lyuba", "text": "Вот это она." }
+      ],
+      "effects": [{ "type": "interruption", "kind": "phone", "citizenId": "cit_selivestrova" }]
+    },
+    {
+      "id": "sc_prologue_1745",
+      "trigger": { "chapter": "prologue", "day": 1, "minute": 525 },
+      "lines": [
+        { "speaker": "shumskaya", "stage": "по телефону, шум аэропорта", "text": "Извините, я на две минуты. Там был ответ по Матвееву, я его готовила в марте." },
+        { "speaker": "shumskaya", "text": "Найдите, пожалуйста, и скажите мне исходящий номер. Я перезвоню через пять минут." }
+      ],
+      "effects": [
+        { "type": "urgentSearch", "targetFileTag": "cit_matveev", "decoyCount": 4 },
+        { "type": "forceEndOfDay", "afterMinutes": 20, "title": "Вторник" }
+      ]
+    },
+    {
+      "id": "sc_ch1_nina_stopwatch",
+      "trigger": { "chapter": "ch1", "day": 1, "minute": 15 },
+      "lines": [
+        { "speaker": "nina", "text": "Покажите, как вы делаете ответ на типовое обращение." },
+        { "speaker": "player", "text": "Обычно?" },
+        { "speaker": "nina", "text": "Обычно." },
+        { "speaker": "none", "stage": "игрок выполняет задачу; на экране незаметно идёт таймер", "text": "" },
+        { "speaker": "nina", "text": "{{minutes}}. Из них {{searchMinutes}} вы искали.", "dynamic": true },
+        { "speaker": "player", "text": "Это долго?" },
+        { "speaker": "nina", "text": "Это как есть. Долго или нет — решать будете вы. Завтра сделаем ещё раз, посмотрим." }
+      ],
+      "effects": [{ "type": "startStopwatch", "scope": "nextDocument" }]
+    },
+    {
+      "id": "sc_ch1_metric_reveal",
+      "trigger": { "chapter": "ch1", "day": 2, "minute": 480 },
+      "lines": [
+        { "speaker": "nina", "text": "Вчера вы работали четыреста восемьдесят минут." },
+        { "speaker": "none", "stage": "на экране появляется полоса дня, разбитая на цветные отрезки", "text": "" },
+        { "speaker": "nina", "text": "Вот это — то, ради чего вы здесь. {{valueMinutes}} минут.", "dynamic": true },
+        { "speaker": "none", "stage": "пауза, она не комментирует", "text": "" },
+        { "speaker": "nina", "text": "Я пойду. Завтра в восемь." }
+      ],
+      "effects": [
+        { "type": "unlock", "what": "summary" },
+        { "type": "modalStaysUntilDismissed", "what": "summary" }
+      ],
+      "note": "Сцена заканчивается без реплики игрока. Диаграмма не закрывается, пока игрок сам её не закроет."
+    },
+    {
+      "id": "sc_ch1_folder",
+      "trigger": { "chapter": "ch1", "day": 4, "condition": "s2Above", "value": 0.35 },
+      "lines": [
+        { "speaker": "nina", "text": "Ну вот." }
+      ]
+    },
+    {
+      "id": "sc_ch2_lyuba_choice",
+      "trigger": { "chapter": "ch2", "day": 3, "minute": 66 },
+      "lines": [
+        { "speaker": "lyuba", "text": "Слушай, а можно тебя? У меня по Арслановой не сходится, там группа поменялась, и я не понимаю, откуда брать номер." },
+        { "speaker": "lyuba", "text": "Ты в прошлый раз делал, у тебя быстро получилось." }
+      ],
+      "choices": [
+        { "id": "do", "text": "Давай сюда, я сделаю.", "effect": { "type": "teachChoice", "mode": "doItForThem" } },
+        { "id": "explain", "text": "Смотри. Открываешь вот здесь…", "effect": { "type": "teachChoice", "mode": "explain" } },
+        { "id": "teach", "text": "Садись, сделаешь сама. Я рядом посижу.", "effect": { "type": "teachChoice", "mode": "teachByStandard" }, "requires": "people.teachByStandard" }
+      ],
+      "note": "Игра никак не подсказывает, что правильно. Последствия проявятся в главе 3."
+    },
+    {
+      "id": "sc_ch3_plotnikov_fail",
+      "trigger": { "chapter": "ch3", "day": 2 },
+      "lines": [
+        { "speaker": "player", "text": "Иван Сергеевич, я хотел предложить единое именование файлов по отделу." },
+        { "speaker": "plotnikov", "text": "Предлагайте." },
+        { "speaker": "player", "text": "Тогда мы бы не искали каждый раз заново." },
+        { "speaker": "plotnikov", "stage": "поворачивает монитор", "text": "Кто «мы»? Я своё нахожу за десять секунд. Вот. Одиннадцать лет. Всё на месте." },
+        { "speaker": "player", "text": "А если вас нет?" },
+        { "speaker": "plotnikov", "stage": "пауза", "text": "Я тридцать один год есть. В две тысячи шестнадцатом уже вводили единое именование. Потом ещё в девятнадцатом. Я вам обе инструкции покажу, если хотите, они у меня лежат. Рядом." }
+      ],
+      "mustFail": true
+    },
+    {
+      "id": "sc_ch4_plotnikov_turn",
+      "trigger": { "chapter": "ch4", "condition": "mapComplete" },
+      "lines": [
+        { "speaker": "player", "text": "Я прошёл по маршруту. Вот сколько живёт обращение Ковалёва." },
+        { "speaker": "none", "stage": "выкладывает карту", "text": "" },
+        { "speaker": "player", "text": "Девятнадцать дней. Работы внутри — три часа сорок." },
+        { "speaker": "plotnikov", "stage": "долго смотрит", "text": "А у меня сколько лежит?" },
+        { "speaker": "player", "text": "Шесть дней." },
+        { "speaker": "plotnikov", "stage": "пауза", "text": "Вот это я не знал." }
+      ],
+      "note": "Поворотная реплика всей игры. Она должна быть тихой."
+    }
+  ],
+
+  "barks": {
+    "lyuba": [
+      "Опять сканер зажевал.",
+      "Ты не видел мою кружку? Синяя такая.",
+      "Мне на портале написали, что я не ответила. А я отвечала."
+    ],
+    "plotnikov": [
+      "У меня всё по годам.",
+      "Это в шестнадцатом уже пробовали.",
+      "Вы дату проверьте. Дату всегда проверяйте."
+    ],
+    "shumskaya": [
+      "Простите, это срочно. Правда срочно.",
+      "Мне к четырём надо отдать, а у меня ничего нет.",
+      "Я потом объясню."
+    ],
+    "gai": [
+      "Вам не СЭД плохой. Вам регламент плохой, а СЭД честно его исполняет.",
+      "Заявку оставьте. Я посмотрю. Когда-нибудь.",
+      "Это настраивается за сорок минут. Просьбы никто не оформлял."
+    ],
+    "nina": [
+      "Сколько это заняло?",
+      "А зачем этот шаг?",
+      "Ну вот."
+    ]
+  }
+}

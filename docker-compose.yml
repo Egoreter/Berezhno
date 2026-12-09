@@ -1,0 +1,46 @@
+# Постоянный стенд: перезапускается сам после сбоя и перезагрузки машины (restart: unless-stopped).
+# Порт открыт только на localhost — наружу стенд выходит через туннель (профиль tunnel ниже).
+#   npm run stand:up          — собрать и поднять
+#   docker compose logs -f    — логи
+#   docker compose exec app node server/cli.ts user:list
+services:
+  app:
+    build: .
+    image: berezhno-stand:1.0.0
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:${STAND_PORT:-8787}:8787"
+    volumes:
+      - stand-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+
+  # Отдельный коннектор; токен монтируется только в этот контейнер.
+  # В Cloudflare укажите HTTP origin app:8787 (см. docs/CLOUDFLARE.md).
+  tunnel:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    user: "${CLOUDFLARED_UID:-1000}:${CLOUDFLARED_GID:-1000}"
+    command: ["tunnel", "--no-autoupdate", "run", "--token-file", "/run/secrets/cloudflare-tunnel"]
+    secrets:
+      - cloudflare-tunnel
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    depends_on:
+      app:
+        condition: service_healthy
+
+secrets:
+  cloudflare-tunnel:
+    file: ./.secrets/cloudflare-tunnel
+
+volumes:
+  stand-data:

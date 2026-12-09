@@ -1,0 +1,373 @@
+{
+  "$comment": "ТЗ §9.3, §9.4, §16.4. 42 узла в четырёх ветках. Описания в тоне «что меняется», а не «+15% к скорости».",
+  "nodes": [
+    {
+      "id": "a1_template",
+      "branch": "workplace",
+      "title": "Шаблон типового ответа",
+      "description": "Три самых частых ответа больше не набираются с нуля. Остаётся вписать фамилию и основание.",
+      "costKP": 12, "costInfluence": 0, "requires": [], "isStandard": false,
+      "effects": [{ "type": "unlock", "what": "template.basic" }, { "type": "multiplier", "target": "compose", "value": 0.32 }]
+    },
+    {
+      "id": "a2_contacts",
+      "branch": "workplace",
+      "title": "Личный справочник контактов",
+      "description": "Телефоны смежников выписаны на одну страницу и лежат под рукой. Больше не нужно спрашивать у Любы.",
+      "costKP": 10, "costInfluence": 0, "requires": ["a1_template"], "isStandard": false,
+      "effects": [{ "type": "multiplier", "target": "findContact", "value": 0.125 }]
+    },
+    {
+      "id": "a3_naming",
+      "branch": "workplace",
+      "title": "Стандарт именования файлов",
+      "description": "Вы сами собираете правило из блоков. Диалог сохранения перестаёт предлагать «Документ1».",
+      "costKP": 20, "costInfluence": 0, "requires": ["a1_template"], "isStandard": true,
+      "effects": [{ "type": "orderDelta", "key": "s2", "value": 0.25 }, { "type": "unlock", "what": "files.namingStandard" }]
+    },
+    {
+      "id": "a4_folders",
+      "branch": "workplace",
+      "title": "Структура папок",
+      "description": "У каждого документа появляется место, куда он кладётся. Пустых папок больше, чем было файлов.",
+      "costKP": 18, "costInfluence": 0, "requires": ["a3_naming"], "isStandard": true,
+      "effects": [{ "type": "orderDelta", "key": "s1", "value": 0.2 }, { "type": "orderDelta", "key": "s2", "value": 0.15 }]
+    },
+    {
+      "id": "a5_hotkeys",
+      "branch": "workplace",
+      "title": "Горячие клавиши",
+      "description": "Руки перестают уходить с клавиатуры. Первую неделю будет неудобно.",
+      "costKP": 14, "costInfluence": 0, "requires": ["a2_contacts"], "isStandard": false,
+      "effects": [{ "type": "multiplier", "target": "navigate", "value": 0.6 }]
+    },
+    {
+      "id": "a6_props",
+      "branch": "workplace",
+      "title": "Заготовки реквизитов",
+      "description": "Исходящий номер, дата, исполнитель подставляются сами. Ошибиться в дате всё ещё можно.",
+      "costKP": 16, "costInfluence": 0, "requires": ["a3_naming"], "isStandard": false,
+      "effects": [{ "type": "multiplier", "target": "checkProps", "value": 0.7 }, { "type": "errorDelta", "value": -0.03 }]
+    },
+    {
+      "id": "a7_checklist",
+      "branch": "workplace",
+      "title": "Проверочный лист перед отправкой",
+      "description": "Шесть пунктов, которые вы проверяете каждый раз. Занимает минуту. Экономит три дня.",
+      "costKP": 22, "costInfluence": 0, "requires": ["a6_props"], "isStandard": true,
+      "effects": [{ "type": "errorDelta", "value": -0.08 }, { "type": "addMinutes", "target": "checkProps", "value": 1 }]
+    },
+    {
+      "id": "a8_kanban",
+      "branch": "workplace",
+      "title": "Личный канбан",
+      "description": "Три столбца на стене: взято, в работе, ждёт ответа. Видно, сколько на самом деле висит.",
+      "costKP": 24, "costInfluence": 0, "requires": ["a4_folders"], "isStandard": false,
+      "effects": [{ "type": "unlock", "what": "ui.kanban" }, { "type": "multiplier", "target": "scanFeed", "value": 0.8 }],
+      "trap": {
+        "condition": "wipAbove",
+        "threshold": 10,
+        "effect": { "type": "multiplier", "target": "navigate", "value": 1.25 },
+        "hint": "Доска, на которой висит всё, перестаёт быть доской."
+      }
+    },
+    {
+      "id": "a9_filters",
+      "branch": "workplace",
+      "title": "Фильтры СЭД",
+      "description": "Лента показывает только то, что адресовано вам. Двести непрочитанных превращаются в четырнадцать.",
+      "costKP": 25, "costInfluence": 0, "requires": ["a5_hotkeys"], "isStandard": false,
+      "effects": [{ "type": "multiplier", "target": "scanFeed", "value": 0.4 }, { "type": "unlock", "what": "sed.filters" }]
+    },
+    {
+      "id": "a10_autofill",
+      "branch": "workplace",
+      "title": "Автоподстановка данных",
+      "description": "Сведения о заявителе подтягиваются из карточки, а не перепечатываются.",
+      "costKP": 28, "costInfluence": 0, "requires": ["a6_props", "a9_filters"], "isStandard": false,
+      "effects": [{ "type": "errorDelta", "value": -0.05 }, { "type": "multiplier", "target": "compose", "value": 0.85 }]
+    },
+    {
+      "id": "a11_paperless",
+      "branch": "workplace",
+      "title": "Рабочее место без бумаги",
+      "description": "Печатается только то, что уходит за подписью. Стол становится столом.",
+      "costKP": 26, "costInfluence": 0, "requires": ["a8_kanban"], "isStandard": true,
+      "effects": [{ "type": "orderDelta", "key": "s3", "value": 0.25 }, { "type": "multiplier", "target": "findDocument", "value": 0.8 }]
+    },
+    {
+      "id": "a12_twominutes",
+      "branch": "workplace",
+      "title": "Правило двух минут",
+      "description": "Если дело занимает меньше двух минут — оно делается сразу, а не откладывается.",
+      "costKP": 20, "costInfluence": 0, "requires": ["a11_paperless"], "isStandard": true,
+      "effects": [{ "type": "unlock", "what": "rule.twoMinutes" }, { "type": "flowShaping", "param": "wipDecay", "value": 0.15 }]
+    },
+
+    {
+      "id": "b1_singleentry",
+      "branch": "process",
+      "title": "Единая точка входа",
+      "description": "Обращения перестают приходить четырьмя дорогами. Одна дорога, один журнал.",
+      "costKP": 22, "costInfluence": 5, "requires": [], "isStandard": false,
+      "effects": [{ "type": "flowShaping", "param": "lambdaScale", "value": 0.92 }, { "type": "multiplier", "target": "register", "value": 0.8 }]
+    },
+    {
+      "id": "b2_classify",
+      "branch": "process",
+      "title": "Классификация обращений на входе",
+      "description": "Тип определяется при регистрации, а не при открытии. Вы перестаёте читать всё подряд.",
+      "costKP": 24, "costInfluence": 0, "requires": ["b1_singleentry"], "isStandard": true,
+      "effects": [{ "type": "multiplier", "target": "readAppeal", "value": 0.7 }, { "type": "multiplier", "target": "scanFeed", "value": 0.75 }]
+    },
+    {
+      "id": "b3_routes",
+      "branch": "process",
+      "title": "Типовые маршруты",
+      "description": "Разобранный вами маршрут становится типовым для своего вида документа: следующие такие же приходят уже с разметкой. Больше не решается каждый раз заново.",
+      "costKP": 28, "costInfluence": 10, "requires": ["b2_classify"], "isStandard": true,
+      "effects": [{ "type": "multiplier", "target": "wait", "value": 0.85 }, { "type": "unlock", "what": "route.typical" }]
+    },
+    {
+      "id": "b4_parallel",
+      "branch": "process",
+      "title": "Параллельное согласование",
+      "description": "Визы собираются одновременно, а не по цепочке, как велит п. 2.9 Регламента взаимодействия. Подпись и регистрация по-прежнему в конце.",
+      "costKP": 35, "costInfluence": 20, "requires": ["b3_routes"], "isStandard": false,
+      "effects": [{ "type": "unlock", "what": "route.parallel" }]
+    },
+    {
+      "id": "b5_cutvisa",
+      "branch": "process",
+      "title": "Сокращение визы",
+      "description": "Две подписи из пяти ни на что не влияли. Это выяснилось, когда их посчитали. Привычные визы уходят из маршрутов всего отдела — и никто больше не обижен, что документ прошёл мимо.",
+      "costKP": 30, "costInfluence": 25, "requires": ["b4_parallel"], "isStandard": false,
+      "effects": [{ "type": "multiplier", "target": "wait", "value": 0.75 }, { "type": "flowShaping", "param": "routeSteps", "value": -2 }]
+    },
+    {
+      "id": "b6_sop",
+      "branch": "process",
+      "title": "СОП на три частые услуги",
+      "description": "Как делается — записано. Не для отчёта, а чтобы можно было передать.",
+      "costKP": 32, "costInfluence": 10, "requires": ["b2_classify"], "isStandard": true,
+      "effects": [{ "type": "orderDelta", "key": "s4", "value": 0.3 }, { "type": "unlock", "what": "people.teachByStandard" }]
+    },
+    {
+      "id": "b7_pokayoke",
+      "branch": "process",
+      "title": "Защита от ошибки в форме",
+      "description": "Форма не даёт отправить документ без обязательного приложения. Просто не даёт.",
+      "costKP": 34, "costInfluence": 15, "requires": ["b6_sop"], "isStandard": false,
+      "effects": [{ "type": "errorDelta", "value": -0.12 }]
+    },
+    {
+      "id": "b8_wiplimit",
+      "branch": "process",
+      "title": "Ограничение WIP",
+      "description": "Больше шести дел в работе одновременно не берётся. Остальное ждёт в очереди, и это видно.",
+      "costKP": 30, "costInfluence": 0, "requires": ["b6_sop"], "isStandard": true,
+      "effects": [{ "type": "flowShaping", "param": "wipLimit", "value": 6 }, { "type": "multiplier", "target": "focusDrain", "value": 0.7 }]
+    },
+    {
+      "id": "b9_leveling",
+      "branch": "process",
+      "title": "Выравнивание потока",
+      "description": "Понедельничный вал раскладывается на неделю. Понедельник перестаёт быть понедельником.",
+      "costKP": 38, "costInfluence": 20, "requires": ["b8_wiplimit"], "isStandard": true,
+      "effects": [{ "type": "flowShaping", "param": "kDayFlatten", "value": 0.6 }]
+    },
+    {
+      "id": "b10_batching",
+      "branch": "process",
+      "title": "Батчирование однотипных",
+      "description": "Пять однотипных подряд идут быстрее, чем пять вразнобой.",
+      "costKP": 26, "costInfluence": 0, "requires": ["b2_classify"], "isStandard": false,
+      "effects": [{ "type": "flowShaping", "param": "batchDiscount", "value": 0.6 }],
+      "trap": {
+        "condition": "always",
+        "threshold": 0,
+        "effect": { "type": "flowShaping", "param": "leadTimePenalty", "value": 1.35 },
+        "hint": "Стало быстрее. Люди стали ждать дольше."
+      }
+    },
+    {
+      "id": "b11_hours",
+      "branch": "process",
+      "title": "Часы приёма",
+      "description": "Приём в два блока вместо целого дня. Часть граждан в моменте ждёт дольше.",
+      "costKP": 25, "costInfluence": 15, "requires": ["b9_leveling"], "isStandard": true,
+      "effects": [{ "type": "flowShaping", "param": "kHourFlatten", "value": 0.2 }]
+    },
+    {
+      "id": "b12_deadlinestd",
+      "branch": "process",
+      "title": "Стандарт срока ответа",
+      "description": "Внутренний срок короче нормативного на неделю. Запас — не роскошь, а конструкция.",
+      "costKP": 30, "costInfluence": 25, "requires": ["b11_hours"], "isStandard": true,
+      "effects": [{ "type": "flowShaping", "param": "internalDeadlineBuffer", "value": 7 }]
+    },
+
+    {
+      "id": "c1_whatbothers",
+      "branch": "people",
+      "title": "Разговор о том, что мешает",
+      "description": "Вы спрашиваете, а не предлагаете. Оказывается, мешает не то, что вы думали.",
+      "costKP": 0, "costInfluence": 8, "requires": [], "isStandard": false,
+      "effects": [{ "type": "unlock", "what": "negotiation.othersBenefit" }]
+    },
+    {
+      "id": "c2_teachlyuba",
+      "branch": "people",
+      "title": "Обучить Любу",
+      "description": "Три дня медленнее. Потом она перестаёт спрашивать.",
+      "costKP": 0, "costInfluence": 30, "requires": ["c1_whatbothers"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "lyuba", "min": 35 },
+      "effects": [{ "type": "colleagueDelta", "colleagueId": "lyuba", "key": "competence", "value": 0.25 }, { "type": "flowShaping", "param": "delegateShare", "value": 0.2 }]
+    },
+    {
+      "id": "c3_naming_dept",
+      "branch": "people",
+      "title": "Единое именование по отделу",
+      "description": "То же правило, что у вас — у всех четверых. Это оказалось труднее, чем придумать правило.",
+      "costKP": 0, "costInfluence": 45, "requires": ["c2_teachlyuba"], "isStandard": true,
+      "requiresTrust": { "colleagueId": "plotnikov", "min": 55 },
+      "effects": [{ "type": "departmentOrderDelta", "key": "s2", "value": 0.2 }]
+    },
+    {
+      "id": "c4_standup",
+      "branch": "people",
+      "title": "Пятиминутка у доски",
+      "description": "Каждое утро пять минут стоя. Кто чем занят и что встало.",
+      "costKP": 0, "costInfluence": 20, "requires": ["c1_whatbothers"], "isStandard": true,
+      "effects": [{ "type": "unlock", "what": "ui.standup" }, { "type": "departmentOrderDelta", "key": "s5", "value": 0.1 }]
+    },
+    {
+      "id": "c5_crosstrain",
+      "branch": "people",
+      "title": "Взаимозаменяемость",
+      "description": "Двое умеют то, что раньше умел один. Отпуск перестаёт быть катастрофой.",
+      "costKP": 0, "costInfluence": 40, "requires": ["c4_standup"], "isStandard": false,
+      "effects": [{ "type": "flowShaping", "param": "bottleneckRelief", "value": 0.2 }]
+    },
+    {
+      "id": "c6_delegate",
+      "branch": "people",
+      "title": "Делегирование типовых",
+      "description": "Типовое уходит тому, для кого оно не типовое. Пока он не научится.",
+      "costKP": 0, "costInfluence": 25, "requires": ["c2_teachlyuba"], "isStandard": false,
+      "effects": [{ "type": "flowShaping", "param": "delegateShare", "value": 0.25 }],
+      "trap": {
+        "condition": "delegateWithoutSop",
+        "threshold": 0,
+        "effect": { "type": "errorDelta", "value": 0.09 },
+        "hint": "Делегировали то, что не описано. Вернулось переделкой."
+      }
+    },
+    {
+      "id": "c7_mentor",
+      "branch": "people",
+      "title": "Наставничество стажёра",
+      "description": "Эльвира смотрит, как вы работаете. Она будет работать так же.",
+      "costKP": 0, "costInfluence": 30, "requires": ["c5_crosstrain"], "isStandard": true,
+      "effects": [{ "type": "unlock", "what": "people.elvira" }]
+    },
+    {
+      "id": "c8_problemboard",
+      "branch": "people",
+      "title": "Доска решения проблем",
+      "description": "Проблемы перестают быть чьими-то. Они висят на стене и у каждой есть дата.",
+      "costKP": 0, "costInfluence": 35, "requires": ["c4_standup"], "isStandard": true,
+      "effects": [{ "type": "departmentOrderDelta", "key": "s4", "value": 0.15 }]
+    },
+    {
+      "id": "c9_stopline",
+      "branch": "people",
+      "title": "Право остановить процесс",
+      "description": "Любой может сказать «так нельзя» и это не будет стоить ему ничего.",
+      "costKP": 0, "costInfluence": 50, "requires": ["c8_problemboard"], "isStandard": true,
+      "requiresTrust": { "colleagueId": "shumskaya", "min": 60 },
+      "effects": [{ "type": "errorDelta", "value": -0.06 }, { "type": "departmentOrderDelta", "key": "s5", "value": 0.15 }]
+    },
+    {
+      "id": "c10_suggestions",
+      "branch": "people",
+      "title": "Предложения от сотрудников",
+      "description": "Не ящик для предложений. Разбор каждого в течение недели, с ответом.",
+      "costKP": 0, "costInfluence": 45, "requires": ["c9_stopline"], "isStandard": true,
+      "effects": [{ "type": "flowShaping", "param": "kpPassiveIncome", "value": 3 }]
+    },
+
+    {
+      "id": "d1_sedfilters",
+      "branch": "system",
+      "title": "Настроить фильтры СЭД для отдела",
+      "description": "Гай делает за сорок минут то, о чём отдел просил два года.",
+      "costKP": 0, "costInfluence": 20, "requires": [], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "departmentOrderDelta", "key": "s1", "value": 0.2 }]
+    },
+    {
+      "id": "d2_nodoubleentry",
+      "branch": "system",
+      "title": "Убрать двойной ввод",
+      "description": "Одни и те же сведения перестают вбиваться в две системы.",
+      "costKP": 0, "costInfluence": 40, "requires": ["d1_sedfilters"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "multiplier", "target": "transferData", "value": 0.3 }]
+    },
+    {
+      "id": "d3_autonumber",
+      "branch": "system",
+      "title": "Автонумерация",
+      "description": "Исходящий номер больше не ищется в журнале и не придумывается.",
+      "costKP": 0, "costInfluence": 25, "requires": ["d1_sedfilters"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "multiplier", "target": "register", "value": 0.5 }, { "type": "errorDelta", "value": -0.02 }]
+    },
+    {
+      "id": "d4_portal",
+      "branch": "system",
+      "title": "Интеграция с порталом",
+      "description": "Обращение с портала попадает в СЭД само. Раньше его перепечатывали.",
+      "costKP": 0, "costInfluence": 50, "requires": ["d2_nodoubleentry"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "multiplier", "target": "register", "value": 0.6 }, { "type": "flowShaping", "param": "lambdaScale", "value": 0.95 }]
+    },
+    {
+      "id": "d5_esign",
+      "branch": "system",
+      "title": "Электронная подпись",
+      "description": "Подпись перестаёт требовать, чтобы человек был на месте.",
+      "costKP": 0, "costInfluence": 55, "requires": ["d4_portal"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "multiplier", "target": "wait", "value": 0.6 }, { "type": "multiplier", "target": "walk", "value": 0.2 }]
+    },
+    {
+      "id": "d6_notify",
+      "branch": "system",
+      "title": "Автоуведомление гражданина",
+      "description": "Человеку сообщают, на каком этапе его дело. Он перестаёт звонить, чтобы узнать.",
+      "costKP": 0, "costInfluence": 35, "requires": ["d3_autonumber"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "flowShaping", "param": "repeatAppealScale", "value": 0.4 }, { "type": "flowShaping", "param": "phoneInterruptScale", "value": 0.5 }]
+    },
+    {
+      "id": "d7_dashboard",
+      "branch": "system",
+      "title": "Дашборд сроков",
+      "description": "Видно, что горит, до того как оно сгорело.",
+      "costKP": 0, "costInfluence": 45, "requires": ["d6_notify"], "isStandard": false,
+      "requiresTrust": { "colleagueId": "gai", "min": 60 },
+      "effects": [{ "type": "unlock", "what": "ui.deadlineDashboard" }]
+    },
+    {
+      "id": "d8_regulation",
+      "branch": "system",
+      "title": "Изменение регламента",
+      "description": "Самое медленное и самое необратимое улучшение в игре.",
+      "costKP": 0, "costInfluence": 80, "requires": ["d7_dashboard", "b12_deadlinestd", "c10_suggestions"], "isStandard": true,
+      "requiresTrust": { "colleagueId": "shumskaya", "min": 70 },
+      "effects": [{ "type": "flowShaping", "param": "routeSteps", "value": -3 }, { "type": "unlock", "what": "endgame.standard" }]
+    }
+  ]
+}

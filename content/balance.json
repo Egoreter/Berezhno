@@ -1,0 +1,219 @@
+{
+  "$comment": "ТЗ §16. Все значения — стартовые для балансировки. Правятся без пересборки.",
+
+  "time": {
+    "minutesPerDay": 480,
+    "dayStartMinute": 540,
+    "normalEndMinute": 1020,
+    "hardEndMinute": 1320,
+    "realSecondsPerTick": 1.25,
+    "speeds": [0, 1, 2, 4]
+  },
+
+  "baseMinutes": {
+    "readAppeal": 2,
+    "findDocument": 6,
+    "findRegulation": 8,
+    "composeWithoutTemplate": 22,
+    "composeWithTemplate": 7,
+    "checkProps": 3,
+    "approveOwn": 4,
+    "registerInSed": 5,
+    "transferDataManually": 11,
+    "walkAnotherFloor": 9,
+    "findContact": 4,
+    "scanFeed": 1,
+    "findKnownRegulation": 1,
+    "fixDraftField": 1,
+    "reworkMultiplier": 2.5
+  },
+  "$baseMinutesComment": "ТЗ §16.2. findKnownRegulation — ТЗ §8.1: первый раз основание ищется восемь минут в чужих папках, второй раз по тому же регламенту игрок уже знает, где он лежит.",
+
+  "actionMultipliers": {
+    "$comment": "§16.1  t_факт = t_база × M_порядок × M_фокус × M_усталость × M_улучшения",
+    "order": { "intercept": 2.2, "slope": 1.4, "min": 0.8, "max": 2.2 },
+    "focus": { "intercept": 1.0, "slope": 0.6, "min": 1.0, "max": 1.6 },
+    "fatigue": { "intercept": 1.0, "slope": 0.5, "exponent": 1.5, "min": 1.0, "max": 1.5 }
+  },
+
+  "order": {
+    "$comment": "§7.4  S_эфф[i] = S[i] × (0.55 + 0.45 × S5)",
+    "effBase": 0.55,
+    "effSlope": 0.45,
+    "start": { "s1": 0.18, "s2": 0.12, "s3": 0.2, "s4": 0.05, "s5": 0.5 },
+    "s5": {
+      "perStandardFollowed": 0.015,
+      "perStandardViolated": -0.04,
+      "dailyErosion": -0.01
+    },
+    "entropy": {
+      "$comment": "Столп 2: беспорядок создаёт сам игрок. Каждое сохранение с именем по умолчанию роняет S2.",
+      "defaultNamePenaltyS2": -0.012,
+      "unsortedFilePenaltyS1": -0.006,
+      "staleFilePenaltyS3": -0.004
+    },
+    "tidy": {
+      "$comment": "ТЗ §8.3. Наведение порядка руками — основной источник роста S1–S3 в главах 1–2. Одна папка за вечер должна быть заметна назавтра.",
+      "renameToStandardS2": 0.014,
+      "renameFreeformS2": 0.002,
+      "moveIntoStructureS1": 0.012,
+      "redTagS1": 0.012,
+      "discardTaggedS3": 0.016,
+      "createFolderS1": 0.006,
+      "minutesPerTidyAction": 1
+    }
+  },
+
+  "focus": {
+    "$comment": "§7.5",
+    "morningReset": 1.0,
+    "regenPerMinute": 0.008,
+    "reorientation": { "intercept": 1.8, "s2Slope": 0.9 },
+    "flowState": { "threshold": 0.9, "minutesRequired": 20, "actionMultiplier": 0.75 },
+    "interruptionCost": {
+      "chat": 0.05,
+      "mail": 0.04,
+      "phone": 0.12,
+      "colleague": 0.15,
+      "urgentTask": 0.25,
+      "meeting": 0.3
+    },
+    "ignorable": {
+      "chat": true,
+      "mail": true,
+      "phone": true,
+      "colleague": false,
+      "urgentTask": false,
+      "meeting": false
+    },
+    "phoneIsCitizenChance": 0.25,
+    "ignoredInterruptionPileUp": 0.01,
+    "pileUpMax": 0.6,
+    "pileUpOvernightDecay": 0.5,
+    "$pileUpComment": "ТЗ §7.5: проигнорированное копится. Но не бесконечно — к утру половина рассасывается сама, а потолок не даёт дню превратиться в сплошное прерывание.",
+    "arrivalPerMinute": {
+      "chat": 0.011,
+      "mail": 0.009,
+      "phone": 0.0065,
+      "colleague": 0.0045,
+      "urgentTask": 0.0016,
+      "meeting": 0.0006
+    },
+    "$arrivalComment": "Плотность прерываний следует за мурой: множитель λ(t)/λ_base применяется к этим числам (ТЗ §15.1).",
+    "arrivalFollowsMura": 0.6,
+    "answerMinutes": { "chat": 3, "mail": 3, "phone": 3, "colleague": 3, "urgentTask": 18, "meeting": 45 },
+    "helpMinutes": { "chat": 8, "colleague": 10, "phone": 6 },
+    "helpInfluence": 1,
+    "helpTrust": 3,
+    "$helpComment": "Ответить подробно: помочь коллеге (даёт Влияние) или найти дело позвонившего гражданина и рассказать, где оно (он не напишет повторно)."
+  },
+
+  "dept": {
+    "$comment": "День 9, узкое место. Игрок сам берёт часть работы согласующего: тратит свои минуты, у документов в его очереди ожидание сокращается.",
+    "relieveMinutes": 30,
+    "relieveShiftMinutes": 150
+  },
+  "route": {
+    "$comment": "Лист согласования. queueMinutesPerDoc — на сколько дольше документ лежит у согласующего за каждый другой документ, который лежит у него прямо сейчас: так рождается узкое место. extraVisaMinutes — минуты игрока на каждого лишнего согласующего (экземпляр, запись в листе, звонок «подпишите»), идут в M4. skipTrust — сколько доверия теряет коллега, мимо которого прошёл документ.",
+    "queueMinutesPerDoc": 15,
+    "extraVisaMinutes": 2,
+    "skipTrust": 1
+  },
+
+  "fatigue": {
+    "$comment": "§7.3  Выносливость E ∈ [0,1]",
+    "start": 1.0,
+    "drain": {
+      "perOvertimeHour": 0.04,
+      "perTenInterruptions": 0.03,
+      "wipOverThreshold": { "threshold": 12, "cost": 0.06 },
+      "citizenOverdueClosing": 0.05
+    },
+    "recovery": {
+      "before18": 0.22,
+      "before1930": 0.1,
+      "later": 0.02,
+      "weekend": 0.35,
+      "weekendPenaltyIfFridayBelow": 0.4,
+      "weekendPenaltyFactor": 0.5
+    },
+    "bands": [
+      { "min": 0.75, "actionMultiplier": 1.0, "errorDelta": 0.0, "focusDrainFactor": 1.0, "dim": 0.0, "blur": 0.0 },
+      { "min": 0.5, "actionMultiplier": 1.08, "errorDelta": 0.0, "focusDrainFactor": 1.0, "dim": 0.05, "blur": 0.0 },
+      { "min": 0.3, "actionMultiplier": 1.2, "errorDelta": 0.1, "focusDrainFactor": 1.0, "dim": 0.09, "blur": 1.2 },
+      { "min": 0.0, "actionMultiplier": 1.45, "errorDelta": 0.22, "focusDrainFactor": 2.0, "dim": 0.12, "blur": 2.6 }
+    ]
+  },
+
+  "error": {
+    "$comment": "§16.3  p_ошибки. Ошибка не сообщается в момент совершения.",
+    "base": 0.06,
+    "focusWeight": 0.25,
+    "s4Weight": 0.15,
+    "staminaWeight": 0.2,
+    "min": 0.01,
+    "returnAfterDaysMin": 1,
+    "returnAfterDaysMax": 3
+  },
+
+  "flow": {
+    "$comment": "§7.2  λ(t) = λ_base × k_day × k_hour × k_deadline × k_event",
+    "lambdaBase": 0.06,
+    "kDay": { "1": 1.7, "2": 1.0, "3": 0.9, "4": 1.1, "5": 1.3 },
+    "kHour": {
+      "9": 2.1, "10": 1.0, "11": 1.0, "12": 0.3,
+      "13": 1.0, "14": 1.0, "15": 1.0, "16": 1.6, "17": 0.6
+    },
+    "kDeadline": { "normal": 1.0, "peak": 2.8, "daysBefore": 2 },
+    "kEvent": { "normal": 1.0, "crisis": 3.5 },
+    "deadlineDayOfMonth": 25
+  },
+
+  "kaizenPoints": {
+    "$comment": "§9.2",
+    "perTenMinutesSaved": 0.1,
+    "perLossClassified": 2,
+    "perCitizenClosedInTime": 3,
+    "perRedTagClosed": 5,
+    "perRework": -4
+  },
+
+  "citizens": {
+    "$comment": "§11.2 Эскалация",
+    "legalDeadlineDays": 30,
+    "repeatAppealDay": 15,
+    "complaintDay": 30,
+    "portraitStageDays": [0, 10, 20],
+    "gratitudeChancePerGoodClose": 0.5,
+    "gratitudeStamina": 0.015,
+    "$gratitudeComment": "Благодарность приходит наутро за дело, закрытое в срок и без ошибок. Шанс решается номером документа, а не броском: поток ГПСЧ не сдвигается."
+  },
+
+  "wip": {
+    "musicLoadThreshold": 6,
+    "musicPressureOverdue": 3,
+    "musicPanicWip": 14,
+    "musicPanicStamina": 0.3
+  },
+
+  "difficulty": {
+    "calm":     { "lambdaScale": 1.0,  "escalationScale": 1.5, "overtimeScale": 1.0, "waitForInput": true },
+    "standard": { "lambdaScale": 1.0,  "escalationScale": 1.0, "overtimeScale": 1.0, "waitForInput": false },
+    "dense":    { "lambdaScale": 1.25, "escalationScale": 0.8, "overtimeScale": 1.4, "waitForInput": false },
+    "free":     { "lambdaScale": 1.0,  "escalationScale": 1.0, "overtimeScale": 1.0, "waitForInput": false }
+  },
+
+  "targets": {
+    "$comment": "§16.5 Целевые показатели по главам. Используются только в тестах баланса и телеметрии.",
+    "vaCeiling": 0.68,
+    "byChapter": [
+      { "chapter": "prologue", "docsPerDay": 11, "targetVa": 0.23, "overtime": "required" },
+      { "chapter": "ch1", "docsPerDay": 13, "targetVa": 0.31, "overtime": 40 },
+      { "chapter": "ch2", "docsPerDay": 16, "targetVa": 0.42, "overtime": 25 },
+      { "chapter": "ch3", "docsPerDay": 19, "targetVa": 0.48, "overtime": 15 },
+      { "chapter": "ch4", "docsPerDay": 21, "targetVa": 0.55, "overtime": 10 },
+      { "chapter": "ch5", "docsPerDay": 26, "targetVa": 0.52, "overtime": "required" },
+      { "chapter": "ch6", "docsPerDay": 22, "targetVa": 0.62, "overtime": 0 }
+    ]
+  }
+}

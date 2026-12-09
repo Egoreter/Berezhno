@@ -1,0 +1,100 @@
+{
+  "$comment": "ТЗ §4. Шесть глав и эпилог. unlocks — что системно вводится. Ни одна метрика не показывается раньше, чем игрок пережил стоящее за ней явление (§22.3).",
+  "chapters": [
+    {
+      "id": "prologue",
+      "title": "Пролог. Отпуск Валентины Игоревны",
+      "days": 1,
+      "question": "Почему я не справляюсь, если я стараюсь?",
+      "unlocks": ["sed", "files", "citizens"],
+      "hidden": ["summary", "kaizen", "order", "focusMeter", "metrics"],
+      "startingTasks": 11,
+      "forcedOvertime": true,
+      "scenes": ["sc_prologue_morning", "sc_prologue_lyuba", "sc_prologue_1745"]
+    },
+    {
+      "id": "ch1",
+      "title": "Глава 1. Хронометраж",
+      "days": 4,
+      "question": "Куда на самом деле уходит день?",
+      "unlocks": ["summary", "kaizen", "order", "kaizenPoints"],
+      "hidden": ["focusMeter", "influence"],
+      "kaizenNodesAvailable": ["a1_template", "a2_contacts", "a3_naming", "a4_folders"],
+      "scenes": ["sc_ch1_nina_stopwatch", "sc_ch1_metric_reveal", "sc_ch1_folder"]
+    },
+    {
+      "id": "ch2",
+      "title": "Глава 2. Восемь имён",
+      "days": 6,
+      "question": "Что из того, что я делаю, вообще кому-то нужно?",
+      "unlocks": ["focus", "interruptions", "observation", "mura", "leveling"],
+      "kaizenNodesAvailable": ["a5_hotkeys", "a6_props", "a7_checklist", "a9_filters", "b1_singleentry", "b2_classify", "b10_batching"],
+      "scenes": ["sc_ch2_eight_losses", "sc_ch2_lyuba_choice", "sc_ch2_first_wave"]
+    },
+    {
+      "id": "ch3",
+      "title": "Глава 3. Чужой стол",
+      "days": 6,
+      "question": "Почему мой порядок ничего не меняет?",
+      "unlocks": ["colleagues", "influence", "bottleneck", "negotiation", "standup"],
+      "scenes": ["sc_ch3_no_effect", "sc_ch3_plotnikov_fail", "sc_ch3_planning"]
+    },
+    {
+      "id": "ch4",
+      "title": "Глава 4. Маршрут",
+      "days": 6,
+      "question": "Сколько на самом деле длится «две недели»?",
+      "unlocks": ["gemba", "valueStreamMap", "spaghetti"],
+      "scenes": ["sc_ch4_route", "sc_ch4_map", "sc_ch4_plotnikov_turn"]
+    },
+    {
+      "id": "ch5",
+      "title": "Глава 5. Пять почему",
+      "days": 5,
+      "question": "Кто виноват — и почему ответ неудобный?",
+      "unlocks": ["investigation", "fiveWhys", "ishikawa", "muri"],
+      "crisis": true,
+      "scenes": ["sc_ch5_complaint", "sc_ch5_evidence", "sc_ch5_root_cause"]
+    },
+    {
+      "id": "ch6",
+      "title": "Глава 6. Защита",
+      "days": 4,
+      "question": "Могу ли я доказать то, что знаю?",
+      "unlocks": ["defense"],
+      "scenes": ["sc_ch6_prep", "sc_ch6_defense"]
+    },
+    {
+      "id": "epilogue",
+      "title": "Эпилог",
+      "days": 1,
+      "question": "Что осталось после меня?",
+      "unlocks": [],
+      "scenes": ["sc_epilogue"]
+    }
+  ],
+
+  "backgrounds": [
+    {
+      "id": "bg_business",
+      "title": "Пришли из бизнеса",
+      "bonus": { "tableSpeed": 1.15, "focusStart": 0.1 },
+      "penalty": { "trustAll": -20, "trustExcept": ["nina"] },
+      "npcLine": "Ты тут ненадолго"
+    },
+    {
+      "id": "bg_inside",
+      "title": "Выросли внутри",
+      "bonus": { "trustAll": 25 },
+      "penalty": { "branchDelay": "system" },
+      "npcLine": "Свой, но чего это он вдруг"
+    },
+    {
+      "id": "bg_young",
+      "title": "Молодой специалист",
+      "bonus": { "kaizenCost": 0.7 },
+      "penalty": { "actionSpeedFirstTwoChapters": 1.1 },
+      "npcLine": "Ещё не понял, куда попал"
+    }
+  ]
+}

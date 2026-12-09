@@ -1,0 +1,72 @@
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { expect, test, type Page } from '@playwright/test'
+
+const offline = pathToFileURL(resolve('dist/index.html')).href
+
+async function openDay(page: Page): Promise<void> {
+  await page.goto(offline)
+  await expect(page.getByRole('table', { name: 'Дни кампании' }).locator('tbody tr')).toHaveCount(12)
+  await page.getByRole('button', { name: 'Начать день 1' }).click()
+  await expect(page.locator('.scene')).toBeVisible()
+}
+
+async function openWorkspace(page: Page): Promise<void> {
+  await openDay(page)
+  await page.keyboard.press('Escape')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /Дальше/ }).click()
+  const questions = page.locator('.practice .q')
+  for (const [i, choice] of [2, 1, 2].entries()) await questions.nth(i).locator('.q-options button').nth(choice).click()
+  await page.getByRole('button', { name: 'Проверить' }).click()
+  await page.getByRole('button', { name: /К заданию/ }).click()
+  await page.getByRole('button', { name: /К работе/ }).click()
+  await expect(page.locator('.tour-card')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.topbar')).toBeVisible()
+}
+
+// Запуск: сначала npm run build, затем npm run e2e.
+test('офлайн: автосейв обновляется на второй смене фазы', async ({ page }) => {
+  await openDay(page)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.lesson h1')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.lesson h1')).toHaveText('Ценность глазами гражданина', { timeout: 3500 })
+})
+
+test('офлайн: пробел открывает инструмент на кнопке и ставит паузу вне кнопки', async ({ page }) => {
+  await openWorkspace(page)
+  const files = page.locator('[data-tour="shortcut-files"]')
+  await files.focus()
+  await page.keyboard.press('Space')
+  await expect(page.locator('[data-tour="files"]')).toBeVisible({ timeout: 3500 })
+  await expect(page.getByRole('button', { name: 'Пауза' })).toHaveAttribute('aria-pressed', 'false')
+  await page.locator('[data-tour="files"] .window-title').focus()
+  await page.keyboard.press('Space')
+  await expect(page.getByRole('button', { name: 'Пауза' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('офлайн: при 200 % на 1280×720 панель времени и выхода видна целиком', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openWorkspace(page)
+  await page.locator('[data-tour="shortcut-notebook"]').click()
+  await page.getByRole('button', { name: 'Настройки' }).click()
+  const size = page.getByRole('slider', { name: /Масштаб/ })
+  await size.focus()
+  await page.keyboard.press('End')
+  await expect(size).toHaveValue('2')
+  const controls = await page.locator('.topbar').evaluate(el => {
+    const toolbar = el.getBoundingClientRect()
+    return [...el.querySelectorAll('button')].map(btn => {
+      const rect = btn.getBoundingClientRect()
+      return { label: btn.getAttribute('aria-label') ?? btn.textContent?.trim(), fits: rect.right <= toolbar.right && rect.top >= toolbar.top && rect.bottom <= toolbar.bottom }
+    })
+  })
+  expect(controls.filter(control => !control.fits)).toEqual([])
+  const desk = await page.locator('[data-tour="sed"]').boundingBox()
+  const bar = await page.locator('.topbar').boundingBox()
+  expect(desk!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height)
+  await test.info().attach('toolbar-200-percent', {
+    body: await page.locator('.topbar').screenshot(), contentType: 'image/png',
+  })
+})
