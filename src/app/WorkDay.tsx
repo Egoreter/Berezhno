@@ -9,6 +9,7 @@ import { useCampaign } from '../state/campaign'
 import { evaluateGoals, freeChallenge, type GoalStatus } from '../campaign/goals'
 import { shiftOptions } from '../campaign/choices'
 import { ShiftChoice } from './ShiftChoice'
+import { ExperimentLive } from './Experiment'
 import { Scene } from './Scene'
 import { KanbanBoard, DeptBoard, StopwatchWidget } from './Panels'
 import { Icon } from '../art/icons'
@@ -115,6 +116,7 @@ function DayGoals({ day }: { day: DayDef | null }): JSX.Element {
         <span>{title}</span>
         <span className="mono">{done}/{statuses.length}</span>
       </button>
+      {open && progress.experiment && <ExperimentLive plan={progress.experiment} sim={sim} />}
       {open && (
         <ul>
           {statuses.map((s) => <GoalRow key={s.id} s={s} />)}

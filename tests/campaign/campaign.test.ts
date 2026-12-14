@@ -179,15 +179,18 @@ describe('цели дня', () => {
   })
 
   it('высокая доля ценности без единого закрытого дела не даёт звезду или победу в свободной смене', () => {
-    const sim = createInitialState({ seed: 5 })
+    // Убираем потери на поиск: даже для цели 45 % ограничением должно быть именно закрытие.
+    const sim = { ...createInitialState({ seed: 5 }), order: { s1: 1, s2: 1, s3: 1, s4: 1, s5: 1 } }
     const read = tick(sim, { t: 'openTask', taskId: sim.tasks[0]!.id })
     const finished = closeCleanly(sim, sim.tasks[0]!)
+    expect(endDay(read).history[0]!.va).toBeGreaterThanOrEqual(0.45)
+    expect(endDay(finished).history[0]!.va).toBeGreaterThanOrEqual(0.45)
     const goals = [...CONTENT.days.flatMap((d) => d.goals), ...CONTENT.progression.freeChallenges].filter((g) => g.type === 'va')
     expect(goals).toHaveLength(4)
     for (const g of goals) {
       expect(evaluateGoal(g, ctx(read, { final: true }))).toMatchObject({ done: false, failed: true })
       expect(evaluateGoal(g, ctx(read)).progress).toContain('нет закрытых дел')
-      expect(evaluateGoal(g, ctx({ ...finished, minutes: read.minutes }, { final: true })).done).toBe(true)
+      expect(evaluateGoal(g, ctx(finished, { final: true })).done).toBe(true)
     }
   })
 

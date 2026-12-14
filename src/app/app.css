@@ -224,19 +224,24 @@ main.splash, main.auth, main.map, main.lesson, main.debrief, main.kaizen-screen,
 
 /* ───────── Итоги ───────── */
 .debrief { display: flex; flex-direction: column; padding: 20px 28px; background: var(--paper); }
-.report { flex: 1; padding: 20px 26px; background: var(--sheet); border: 1px solid var(--line); }
+.report { flex: 1; min-height: 0; overflow: auto; overflow-wrap: anywhere; container: report / inline-size; padding: 20px 26px; background: var(--sheet); border: 1px solid var(--line); }
 .report-head { display: flex; align-items: center; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 14px; }
 .report-head h1 { margin: 2px 0 0; font-size: calc(32px * var(--text-scale)); }
 .report-score { margin-left: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .report-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; margin-bottom: 18px; }
-.report h3 { margin: 6px 0 6px; font-size: 18px; }
+.report h3 { margin: 6px 0; font-size: 1.125em; }
 .mentor-says { display: flex; gap: 14px; align-items: flex-start; }
 .mentor-says .portrait-svg { border: 1px solid var(--line); }
-.mentor-says b { font-family: var(--font-head); font-size: 18px; font-weight: 500; }
-.bubble-sm { margin: 6px 0; padding: 8px 12px; background: var(--paper); border: 1px solid var(--line); font-size: 15px; }
+.mentor-says b { font-family: var(--font-head); font-size: 1.125em; font-weight: 500; }
+.bubble-sm { margin: 6px 0; padding: 8px 12px; background: var(--paper); border: 1px solid var(--line); font-size: .94em; }
 .summary-body { padding-top: 6px; border-top: 2px dashed var(--ink-faint); }
-.debrief-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
-.debrief-foot .muted { font-size: 14px; }
+.debrief-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; }
+.debrief-foot .muted { font-size: .875em; }
+@container report (width < 54em) {
+  .report-grid { grid-template-columns: minmax(0, 1fr); }
+  .goal-list li { flex-wrap: wrap; }
+  .goal-list li .muted { max-width: 100%; }
+}
 
 /* ───────── Кайдзен-час: вечер, лампа ───────── */
 .kaizen-screen { background: var(--night); }

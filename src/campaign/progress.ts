@@ -1,6 +1,7 @@
 import { CONTENT, type DayDef } from '../content-api'
 import type { Intervention } from './department'
 import type { Decision } from './choices'
+import type { Experiment } from './reflection'
 
 /**
  * Прогресс кампании: где игрок в дне, что он сделал за прошедшие дни, какой у него ранг.
@@ -21,6 +22,7 @@ export type DayResult = LessonHistory & {
   minutes?: number
   peakWip?: number
   leadDays?: number
+  routePlan?: { sent: number; waitMinutes: number }
   stars: number
   goals: Record<string, boolean>
   va: number
@@ -49,6 +51,7 @@ export type Progress = LessonHistory & {
   trialLimit?: number
   intervention?: Intervention
   previousAttempt?: DayResult
+  experiment?: Experiment
   version: 1
   /** Индекс текущего дня — совпадает с sim.dayIndex. */
   day: number

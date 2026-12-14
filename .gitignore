@@ -11,6 +11,7 @@ data/
 .env.*
 !.env.example
 .secrets/
+/backups/
 *.sqlite
 *.sqlite3
 *.db

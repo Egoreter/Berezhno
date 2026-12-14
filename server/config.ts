@@ -15,9 +15,16 @@ const Env = z.object({
   INVITE_CODE: z.string().optional(),
   ADMIN_LOGIN: z.string().optional(),
   ADMIN_PASSWORD: z.string().optional(),
-  /** Публичный адрес стенда (туннель). https — куки получают Secure. */
-  PUBLIC_ORIGIN: z.string().url().optional(),
-  /** За туннелем/прокси: брать IP клиента из CF-Connecting-IP / X-Forwarded-For. */
+  /** Браузер сериализует Origin без пути, с ASCII-именем хоста и без стандартного порта. */
+  PUBLIC_ORIGIN: z.string().trim().url().transform((value, ctx) => {
+    const url = new URL(value)
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.href !== `${url.origin}/`) {
+      ctx.addIssue({ code: 'custom', message: 'Укажите http(s)://домен[:порт] без пути, параметров и логина' })
+      return z.NEVER
+    }
+    return url.origin
+  }).optional(),
+  /** Только за доверенным прокси, который сам устанавливает CF-Connecting-IP. */
   TRUST_PROXY: z.enum(['0', '1']).default('0'),
   SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
 })

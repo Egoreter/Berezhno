@@ -16,13 +16,14 @@ function dossierInput(): DossierInput {
   const sim = useGame.getState().sim
   const { progress } = useCampaign.getState()
   const h = sim.history
-  const lead = h.filter((d) => d.closed > 0).map((d) => d.leadTimeAvgDays)
+  const completed = h.filter((d) => d.closed > 0)
+  const measured = completed.filter((d) => d.totalMinutes > 0).map((d) => d.va)
   const sum = (xs: number[]): number => xs.reduce((a, b) => a + b, 0)
   return {
-    vaFirst: h.find((d) => d.totalMinutes > 0)?.va ?? 0,
-    vaBest: Math.max(0, ...h.map((d) => d.va)),
-    leadFirst: lead[0] ?? null,
-    leadLast: lead.length > 1 ? lead.at(-1)! : null,
+    vaFirst: measured[0] ?? null,
+    vaBest: measured.length > 1 ? Math.max(...measured.slice(1)) : null,
+    leadFirst: completed[0]?.leadTimeAvgDays ?? null,
+    leadLast: completed.length > 1 ? completed.at(-1)!.leadTimeAvgDays : null,
     reworksFirst: sum(h.slice(0, 3).map((d) => d.reworks)),
     reworksLast: sum(h.slice(-3).map((d) => d.reworks)),
     overdueFirst: h[0]?.overdueCitizens ?? 0,
@@ -112,7 +113,8 @@ export function DefenseScreen({ onFinish }: { onFinish: (score: number) => void 
           return (
             <button key={c.id} type="button" className="arg-card" disabled={used} data-used={used} onClick={() => play1(c.id)}>
               <span className="arg-title">{c.title}</span>
-              <span className="arg-text">{fillTemplate(c.template, vars)}</span>
+              <span className="arg-text">{c.metric === 'va' && input.vaBest === null
+                ? t('defense.needTwoShifts') : fillTemplate(c.template, vars)}</span>
               <span className="arg-strength">{t('defense.strength')} {s} {Array.from({ length: 5 }, (_, i) => <span key={i} className="str-pip" data-on={i < s} />)}</span>
             </button>
           )

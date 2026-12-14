@@ -1,4 +1,6 @@
+import { useLayoutEffect, useRef } from 'react'
 import { CONTENT, t, type DayDef } from '../content-api'
+import type { Loss } from '../campaign/reflection'
 import { useGame } from '../state/store'
 import { useCampaign } from '../state/campaign'
 import { evaluateGoals } from '../campaign/goals'
@@ -20,12 +22,21 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
   const result = useCampaign((s) => s.lastResult)
   const advance = useCampaign((s) => s.advance)
   const restartDay = useCampaign((s) => s.restartDay)
+  const report = useRef<HTMLElement>(null)
+  useLayoutEffect(() => { report.current?.focus({ preventScroll: true }) }, [])
+  const repeat = (loss?: Loss): void => {
+    if (window.confirm(t('debrief.replayConfirm'))) restartDay(loss)
+  }
 
   if (!day) {
     return (
       <main className="debrief">
-        <section className="report"><h1>{t('debrief.freeTitle')}</h1><ShiftReview sim={sim} progress={progress} /><Summary /></section>
-        <footer className="debrief-foot"><button type="button" className="primary big" onClick={() => advance('debrief')} autoFocus>{t('debrief.next')}</button></footer>
+        <section ref={report} className="report" tabIndex={0} aria-labelledby="report-title">
+          <h1 id="report-title">{t('debrief.freeTitle')}</h1>
+          <ShiftReview sim={sim} progress={progress} />
+          <Summary />
+        </section>
+        <footer className="debrief-foot"><button type="button" className="primary big" onClick={() => advance('debrief')}>{t('debrief.next')}</button></footer>
       </main>
     )
   }
@@ -38,12 +49,12 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
 
   return (
     <main className="debrief">
-      <section className="report">
+      <section ref={report} className="report" tabIndex={0} aria-labelledby="report-title">
         <header className="report-head">
 
           <div>
             <div className="kicker">{t('debrief.kicker')} · {t('map.day')} {day.number}</div>
-            <h1>{day.skill.name}</h1>
+            <h1 id="report-title">{day.skill.name}</h1>
           </div>
           <div className="report-score"><Star on size={18} /><span className="sr-only">{t('map.score')}: </span><span className="mono">{stars} / 3</span></div>
         </header>
@@ -84,15 +95,15 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
         </div>
 
         {day.kind === 'work' && <>
-          <ShiftReview sim={sim} progress={progress} />
+          <ShiftReview sim={sim} progress={progress} onRepeat={repeat} />
           <Summary hideDayBar={day.mechanics.hide.includes('dayBar')} />
         </>}
       </section>
 
       <footer className="debrief-foot">
-        {day.kind === 'work' && <button type="button" onClick={() => { if (window.confirm(t('debrief.replayConfirm'))) restartDay() }}><Icon name="restart" /> {t('debrief.replay')}</button>}
+        {day.kind === 'work' && <button type="button" onClick={() => repeat()}><Icon name="restart" /> {t('debrief.replay')}</button>}
         <span className="muted">{day.skill.tagline}</span>
-        <button type="button" className="primary big" onClick={() => advance('debrief')} autoFocus>{t('debrief.next')} <Icon name="arrowRight" /></button>
+        <button type="button" className="primary big" onClick={() => advance('debrief')}>{t('debrief.next')} <Icon name="arrowRight" /></button>
       </footer>
     </main>
   )

@@ -3,6 +3,9 @@ dist
 dist-web
 data
 .env
+.env.*
+backups
+*.db*
 .secrets
 .git
 .vite

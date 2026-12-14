@@ -122,6 +122,8 @@ export function createApp({ db, config, clientIp }: Deps): Hono<Env> {
   /* ─── Маршруты ─────────────────────────────────────────────────── */
 
   app.get('/api/health', (c) => ok(c, { status: 'ok' }))
+  // Проверка через внешний прокси: тот же CSRF-фильтр, без аккаунта и попыток входа.
+  app.post('/api/health', (c) => c.req.header('origin') ? c.body(null, 204) : fail(c, 403, 'forbidden'))
 
   app.get('/api/auth/config', (c) => ok(c, { registration: config.registration }))
 
@@ -226,8 +228,8 @@ function fromProxy(c: Context, trustProxy: boolean): string {
 
 function allowedOrigin(origin: string, requestUrl: string, publicOrigin: string | null): boolean {
   try {
-    const o = new URL(origin).origin
-    return o === new URL(requestUrl).origin || (publicOrigin !== null && o === new URL(publicOrigin).origin)
+    // За TLS-прокси внутренний HTTP-адрес не должен становиться вторым разрешённым сайтом.
+    return origin === (publicOrigin ?? new URL(requestUrl).origin)
   } catch {
     return false
   }

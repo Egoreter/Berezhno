@@ -1,0 +1,14 @@
+.experiment-plan fieldset { display: grid; gap: .3em; padding: 0; margin: .45em 0; border: 0; min-width: 0; }
+.experiment-plan legend { padding: 0; margin-bottom: .35em; font-weight: 600; }
+.experiment-plan label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5em; padding: .4em .6em; background: var(--sheet); border: 1px solid var(--line); cursor: pointer; }
+.experiment-plan label:has(:checked) { background: var(--blue-soft); border-color: var(--blue); }
+.experiment-plan input { margin: 0; width: 1em; height: 1em; accent-color: var(--blue); }
+.experiment-plan button { margin-top: .35em; }
+.experiment-live { padding: .5em .75em; font-size: .82em; line-height: 1.4; background: var(--blue-soft); border-left: 4px solid var(--blue); overflow-wrap: anywhere; }
+.experiment-live[data-reached='true'] { background: var(--yellow-soft); border-color: var(--yellow); }
+.experiment-live button { margin-top: .35em; min-height: 2em; }
+.experiment-result { padding: .7em 1em; margin-bottom: .75em; background: var(--paper); border-left: 4px solid var(--ink-soft); }
+.experiment-result[data-outcome='improved'] { background: var(--green-soft); border-color: var(--green); }
+.experiment-result[data-outcome='tradeoff'] { background: var(--yellow-soft); border-color: var(--yellow); }
+.experiment-numbers { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35em 1.5em; margin-top: .3em; font-variant-numeric: tabular-nums; }
+.experiment-result p:last-child { margin-bottom: 0; }

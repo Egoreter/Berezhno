@@ -135,6 +135,7 @@ test('офлайн: 12 дней, карта из реального дела, м
   await expect(page.locator('.def-hand')).toContainText(number)
   await page.reload()
   await expect(page.locator('.def-hand')).toContainText(number)
+  await expect(page.locator('.arg-card').filter({ hasText: 'Доля ценности' })).toContainText('две смены с закрытыми делами')
   await shot('defense')
   for (let attempt = 0; attempt < 2; attempt++) {
     for (let i = 0; i < games.defense.trust; i++) await page.getByRole('button', { name: 'Промолчать' }).click()

@@ -174,10 +174,14 @@ it('защита без снимка карты не выдаёт учебное
 it('защита: пустой день не улучшает показатели, разгрузки считаются по журналу, а не по звезде', () => {
   const sim = useGame.getState().sim
   const day = endDay({ ...sim, relievedToday: { arkhiv: 2, plotnikov: 1 } }).history[0]!
-  useGame.getState().load({ ...sim, history: [day, { ...day, day: 1, totalMinutes: 100, va: 0.41, reliefs: 0 }] })
+  useGame.getState().load({ ...sim, history: [
+    day, { ...day, day: 1, totalMinutes: 100, closed: 1, leadTimeAvgDays: 4, va: 0.41, reliefs: 0 },
+    { ...day, day: 2, totalMinutes: 100, closed: 1, leadTimeAvgDays: 3, va: 0.42, reliefs: 0 },
+  ] })
   mount('defense')
   expect(host.querySelector('.def-hand')?.textContent).toContain('разгрузок: 3')
   expect(host.querySelector('.def-hand')?.textContent).toContain('Было 41 %')
+  expect(host.querySelector('.def-hand')?.textContent).toContain('4.0 → 3.0')
   expect(host.querySelector('.def-hand')?.textContent).not.toContain('0.0 → 0.0')
 })
 

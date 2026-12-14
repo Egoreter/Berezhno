@@ -90,6 +90,49 @@ describe('стенд: регистрация и вход', () => {
     expect((await call('/api/auth/login', { body: { login: 'abc', password: 'b' }, origin: 'http://stand.local' })).status).toBe(401)
   })
 
+  it('проверка прокси проходит тот же фильтр, что вход, но не создаёт сессию и не расходует попытки', async () => {
+    const origin = 'https://stand.example.org'
+    const probe = () => app.request('http://app:8787/api/health', {
+      method: 'POST', headers: { origin, 'x-requested-with': 'berezhno' },
+    })
+    expect((await probe()).status).toBe(403)
+    setup({ publicOrigin: origin, cookieSecure: true })
+    const response = await probe()
+    expect(response.status).toBe(204)
+    expect(response.headers.has('set-cookie')).toBe(false)
+    expect((await call('/api/health', { method: 'POST', origin, csrf: false })).status).toBe(403)
+    expect((await call('/api/health', { method: 'POST' })).status).toBe(403)
+  })
+
+  it('за HTTP-прокси регистрация и вход наставника работают только с публичного HTTPS-адреса', async () => {
+    const origin = new URL('https://мастерство-процессов.рф').origin
+    const config = loadConfig({ REGISTRATION: 'open', PUBLIC_ORIGIN: 'HTTPS://мастерство-процессов.рф:443/' })
+    setup(config)
+    const password = crypto.randomUUID()
+    const body = { login: 'student', password, displayName: 'Участник' }
+    const registration = await call('/api/auth/register', { origin, body })
+    expect(registration.status).toBe(201)
+    expect(registration.setCookie).toMatch(/; Secure(?:;|$)/i)
+    const cookie = registration.cookie!
+    expect((await call('/api/save', { method: 'PUT', origin, cookie, body: SAVE([2]) })).status).toBe(200)
+    expect((await call('/api/auth/logout', { origin, cookie, body: {} })).status).toBe(200)
+    expect((await call('/api/auth/me', { cookie })).status).toBe(401)
+    const player = await call('/api/auth/login', { origin, body })
+    expect((await call('/api/save', { cookie: player.cookie! })).json.data.save.progress.day).toBe(1)
+
+    const mentor = { login: 'mentor', password: crypto.randomUUID() }
+    db.insertUser(mentor.login, 'Наставник', await hashPassword(mentor.password), 'admin')
+    const login = await call('/api/auth/login', { origin, body: mentor })
+    expect(login.json.data.user.role).toBe('admin')
+    expect(login.setCookie).toMatch(/; Secure(?:;|$)/i)
+    const journal = await call('/api/admin/players', { cookie: login.cookie! })
+    expect(journal.json.data.rows).toContainEqual(expect.objectContaining({ login: body.login, stars: 2 }))
+    for (const other of ['http://stand.local', origin.replace('https:', 'http:'), `${origin}:8443`, `${origin}.example.org`, 'null']) {
+      expect((await call('/api/auth/login', { origin: other, body: mentor })).status).toBe(403)
+    }
+    expect((await call('/api/auth/login', { origin, csrf: false, body: mentor })).status).toBe(403)
+  })
+
   it('вход: неверный пароль и несуществующий логин неразличимы', async () => {
     await register()
     const bad = await call('/api/auth/login', { body: { login: 'ivanova', password: 'не тот' } })
@@ -196,6 +239,12 @@ describe('стенд: безопасность и конфигурация', () 
   })
 
   it('конфигурация проверяется на старте', () => {
+    for (const PUBLIC_ORIGIN of ['file:///tmp', 'https://user@site.test', 'https://site.test/path', 'https://site.test/?a=b']) {
+      expect(() => loadConfig({ REGISTRATION: 'open', PUBLIC_ORIGIN })).toThrow(/PUBLIC_ORIGIN/)
+    }
+    const config = loadConfig({ REGISTRATION: 'open', PUBLIC_ORIGIN: 'HTTPS://пример.рф:8443/', TRUST_PROXY: '1' })
+    expect(config.publicOrigin).toBe(new URL('https://пример.рф:8443').origin)
+    expect(config.cookieSecure).toBe(true)
     expect(() => loadConfig({ REGISTRATION: 'invite' })).toThrow(/INVITE_CODE/)
     expect(() => loadConfig({ REGISTRATION: 'open', ADMIN_LOGIN: 'boss' })).toThrow(/вместе/)
     expect(() => loadConfig({ REGISTRATION: 'open', ADMIN_LOGIN: 'boss', ADMIN_PASSWORD: 'short' })).toThrow(/12/)

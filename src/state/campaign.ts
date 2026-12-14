@@ -10,6 +10,7 @@ import { evaluateGoals, starsOf } from '../campaign/goals'
 import { BOARD_LIMIT, hasKanban } from '../campaign/kanban'
 import { departmentLoad, interventionEffect } from '../campaign/department'
 import { shiftOptions, type Option } from '../campaign/choices'
+import { experiments, type Loss } from '../campaign/reflection'
 import type { SaveData } from '../net/save'
 
 /**
@@ -45,7 +46,7 @@ type Store = {
   decide: (kind: Option['kind']) => void
   setTrialLimit: (limit: number) => void
   markEvent: (id: string) => void
-  restartDay: () => void
+  restartDay: (loss?: Loss) => void
   newCampaign: () => void
   setEnding: (e: NonNullable<Progress['ending']>) => void
 }
@@ -108,6 +109,7 @@ export const useCampaign = create<Store>((set, get) => ({
         day: sim.dayIndex,
         phase: day ? nextPhase(day, 'map') : nextFreePhase('map'),
         previousAttempt: undefined,
+        experiment: undefined,
         decision: undefined,
         trialLimit: undefined,
         intervention: undefined,
@@ -195,14 +197,19 @@ export const useCampaign = create<Store>((set, get) => ({
   markEvent: (id) =>
     set((s) => (s.progress.shownEvents.includes(id) ? s : { progress: { ...s.progress, shownEvents: [...s.progress.shownEvents, id] } })),
 
-  restartDay: () => {
-    const start = get().dayStart
+  restartDay: (loss) => {
+    const { dayStart: start, progress } = get()
     if (!start) return
     const day = currentDay()
+    const { history, tasks } = useGame.getState().sim
+    const report = history.at(-1)
+    // Повтор из кабинета сохраняет план. Из итогов — новая база или обычная попытка.
+    const experiment = progress.phase !== 'debrief' ? progress.experiment
+      : loss && report?.day === start.dayIndex ? experiments(report, tasks).find((x) => x.category === loss) : undefined
     useGame.getState().load(start)
     useGame.getState().prepareDay()
     // Начало дня записано до урока — зачёт практики не должен пропасть вместе с переигранным днём.
-    const { lessonScore } = get().progress
+    const { lessonScore } = progress
     if (lessonScore !== null && lessonScore >= CONTENT.progression.lessonPass && CONTENT.progression.lessonPassKp > 0) {
       useGame.getState().dispatch({ t: 'bonusKp', amount: CONTENT.progression.lessonPassKp })
     }
@@ -214,6 +221,7 @@ export const useCampaign = create<Store>((set, get) => ({
         ...s.progress, phase: first, minigames: {}, shownEvents: [], settled: false,
         flowEvidence: day?.mechanics.evening === 'vsm' ? undefined : s.progress.flowEvidence,
         previousAttempt: s.lastResult ?? s.progress.previousAttempt,
+        experiment,
         trialLimit: undefined, intervention: undefined, decision: undefined,
       },
     }))
@@ -267,6 +275,7 @@ function dayResult(day: DayDef, sim: SimState, progress: Progress): DayResult & 
     goals: Object.fromEntries(statuses.map((st) => [st.id, st.done])),
     va: Metrics.valueShare(sim.minutes), closed: sim.closedToday, minutes: sim.minutes.length,
     peakWip: sim.maxWipToday, leadDays: Metrics.leadTimeAvg(sim),
+    routePlan: { sent: sim.routeToday.sent, waitMinutes: sim.routeToday.waitMinutes },
     trialLimit: hasKanban(sim) ? progress.trialLimit ?? BOARD_LIMIT : undefined,
     rewards: rewardsEarned(day, stars, minigames).map((r) => r.text),
   }

@@ -16,6 +16,7 @@
     "stand": "node --disable-warning=ExperimentalWarning server/index.ts",
     "stand:cli": "node --disable-warning=ExperimentalWarning server/cli.ts",
     "stand:up": "docker compose up -d --build",
+    "stand:update": "bash scripts/stand-update.sh",
     "stand:logs": "docker compose logs -f app",
     "e2e": "playwright test",
     "shot": "node scripts/shot.mjs"

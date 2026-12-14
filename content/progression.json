@@ -15,7 +15,7 @@
   "freeChallenges": [
     { "id": "quality", "kind": "main", "type": "clean", "params": { "min": 4 }, "text": "С первого раза: закройте 4 дела без ошибок" },
     { "id": "flow", "kind": "main", "type": "flow", "text": "Без переключений: войдите в состояние потока" },
-    { "id": "value", "kind": "main", "type": "va", "params": { "min": 0.45 }, "text": "Работа для граждан: доведите долю ценности до 45 %" }
+    { "id": "value", "kind": "main", "type": "va", "params": { "min": 0.45, "minClosed": 1 }, "text": "Закройте хотя бы одно дело. Доля ценности — от 45 %" }
   ],
   "defenseOutcomes": { "standard": 6, "pilot": 4 }
 }

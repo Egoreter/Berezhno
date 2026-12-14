@@ -49,10 +49,8 @@ function atLeast(have: number, min: number): Eval {
 }
 
 /** «Не больше» — решается вечером; нарушено — уже провалено. */
-function atMost(goal: GoalDef, { sim, final }: GoalContext, have: number, label: string): Eval {
-  const missing = sim.closedToday < num(goal, 'minClosed')
-  const failed = have > num(goal, 'max') || (final && missing)
-  const progress = missing ? `${label} · ${t('goals.noClosed')}` : label
+function atMost(goal: GoalDef, { final }: GoalContext, have: number, progress: string): Eval {
+  const failed = have > num(goal, 'max')
   return { done: final && !failed, pending: !final && !failed, failed, progress }
 }
 
@@ -138,14 +136,20 @@ const EVALUATORS: Record<GoalDef['type'], (g: GoalDef, c: GoalContext) => Eval> 
 
 export function evaluateGoal(goal: GoalDef, ctx: GoalContext): GoalStatus {
   const r = EVALUATORS[goal.type](goal, ctx)
+  // Процент и лимит сами по себе не доказывают, что кто-то получил ответ.
+  const required = num(goal, 'minClosed')
+  const missing = ctx.sim.closedToday < required
+  const done = r.done && !missing
+  const failed = !done && (ctx.final || r.failed === true)
+  const count = required === 1 ? t('goals.noClosed') : `${t('summary.metrics.closed')}: ${ctx.sim.closedToday}/${required}`
   return {
     id: goal.id,
     kind: goal.kind,
     text: goal.text,
-    done: r.done,
-    pending: !r.done && (r.pending ?? false),
-    failed: !r.done && (r.failed ?? (ctx.final && !r.done)),
-    progress: r.progress,
+    done,
+    pending: !done && !failed && (missing || r.pending === true),
+    failed,
+    progress: missing ? `${r.progress} · ${count}` : r.progress,
   }
 }
 

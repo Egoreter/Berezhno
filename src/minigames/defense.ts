@@ -8,8 +8,8 @@ import type { FlowEvidence } from '../campaign/progress'
  */
 
 export type DossierInput = {
-  vaFirst: number
-  vaBest: number
+  vaFirst: number | null
+  vaBest: number | null
   leadFirst: number | null
   leadLast: number | null
   flow?: FlowEvidence
@@ -40,7 +40,7 @@ const pct = (x: number): number => Math.round(x * 100)
 function rawMetrics(i: DossierInput): Record<string, number> {
   const s = i.scores
   return {
-    va: Math.max(0, pct(i.vaBest - i.vaFirst)),
+    va: i.vaFirst !== null && i.vaBest !== null ? Math.max(0, pct(i.vaBest - i.vaFirst)) : 0,
     stopwatch: (i.stopwatchDone ? 50 : 0) + (s.observation ?? 0) * 50,
     vsm: (s.vsm ?? 0) * 100,
     leadTime: i.leadFirst && i.leadLast !== null ? Math.max(0, ((i.leadFirst - i.leadLast) / i.leadFirst) * 100) : 0,
@@ -78,8 +78,8 @@ function flowSummary(flow?: FlowEvidence): string {
 export function cardVars(input: DossierInput): Record<string, string> {
   const s = input.scores
   return {
-    vaFirst: String(pct(input.vaFirst)),
-    vaBest: String(pct(input.vaBest)),
+    vaFirst: input.vaFirst === null ? '—' : String(pct(input.vaFirst)),
+    vaBest: input.vaBest === null ? '—' : String(pct(input.vaBest)),
     stopwatch: input.stopwatchDone ? t('defense.yes') : t('defense.no'),
     observation: String(pct(s.observation ?? 0)),
     flow: flowSummary(input.flow),
