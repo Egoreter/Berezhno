@@ -73,22 +73,28 @@ type Store = {
 
 const START_SEED = 20260908
 
-/** Окна раскладываются по размеру экрана: крупный шрифт не должен уезжать за край. */
+/** История фокуса сохраняется в z. Закрытие окна открывает предыдущее. */
+export function activeWindow({ windows }: Pick<Store, 'windows'>): WindowId | undefined {
+  let front: WindowState | undefined
+  for (const w of Object.values(windows)) {
+    if (w.open && !w.minimized && (!front || w.z > front.z)) front = w
+  }
+  return front?.id
+}
+
+/** Желаемые размеры. Реальную область ограничивают панели и высота шапки в CSS. */
 function layout(): Record<WindowId, WindowState> {
-  const vw = typeof window === 'undefined' ? 1440 : window.innerWidth
-  const vh = typeof window === 'undefined' ? 900 : window.innerHeight
-  const free = Math.max(640, vw - 312) // справа — колонка людей: очередь и прерывания
-  const mk = (id: WindowId, x: number, y: number, w: number, h: number, open: boolean, z: number): WindowState =>
-    ({ id, open, minimized: false, x, y, w: Math.min(w, free - x), h: Math.min(h, vh - y - 16), z })
+  const mk = (id: WindowId, w: number, h: number): WindowState =>
+    ({ id, open: id === 'sed', minimized: false, x: 118, y: 74, w, h, z: 0 })
   return {
-    sed: mk('sed', 112, 70, 900, 640, true, 2),
-    files: mk('files', 260, 140, 860, 540, false, 1),
-    doc: mk('doc', Math.max(110, free - 820), 64, 800, 900, false, 3),
-    notebook: mk('notebook', 220, 80, 760, 620, false, 4),
-    summary: mk('summary', 120, 60, 1040, 700, false, 5),
-    kaizen: mk('kaizen', 100, 52, 1100, 760, false, 6),
-    kanban: mk('kanban', 150, 90, 860, 520, false, 7),
-    dept: mk('dept', 170, 80, 840, 560, false, 8),
+    sed: mk('sed', 1020, 760),
+    files: mk('files', 990, 720),
+    doc: mk('doc', 960, 880),
+    notebook: mk('notebook', 900, 730),
+    summary: mk('summary', 1040, 700),
+    kaizen: mk('kaizen', 1100, 760),
+    kanban: mk('kanban', 1060, 740),
+    dept: mk('dept', 1020, 740),
   }
 }
 
@@ -164,14 +170,14 @@ export const useGame = create<Store>((set, get) => ({
   closeWindow: (id) =>
     set((s) => ({ windows: { ...s.windows, [id]: { ...s.windows[id], open: false } } })),
 
-  toggleMinimize: (id) =>
-    set((s) => ({
-      windows: { ...s.windows, [id]: { ...s.windows[id], minimized: !s.windows[id].minimized } },
-    })),
+  toggleMinimize: (id) => {
+    if (get().windows[id].minimized) get().openWindow(id)
+    else set((s) => ({ windows: { ...s.windows, [id]: { ...s.windows[id], minimized: true } } }))
+  },
 
   focusWindow: (id) =>
     set((s) => {
-      if (s.windows[id].z === s.topZ) return s
+      if (activeWindow(s) === id) return s
       const z = s.topZ + 1
       return { topZ: z, windows: { ...s.windows, [id]: { ...s.windows[id], z, minimized: false } } }
     }),

@@ -4,11 +4,23 @@ import { dateOf, weekdayName } from '../sim'
 import { formatDate } from '../ui/lookup'
 import { useGame } from '../state/store'
 import { useCampaign } from '../state/campaign'
-import { rankOf, totalStars } from '../campaign/progress'
+import { rankOf, totalStars, type DayResult } from '../campaign/progress'
 import { Emblem, Icon, Star } from '../art/icons'
 import { api, type LeaderRow, type PlayerRow } from '../net/api'
 import { saveNow } from '../net/persistence'
 import { play } from '../audio/foley'
+import '../lessons/learning.css'
+
+const path = [
+  { from: 1, to: 3, label: 'Увидеть потери' },
+  { from: 4, to: 5, label: 'Навести порядок' },
+  { from: 6, to: 9, label: 'Настроить поток' },
+  { from: 10, to: 12, label: 'Закрепить изменения' },
+]
+
+function percent(value: number): string {
+  return `${Math.round(value * 100)} %`
+}
 
 /**
  * Журнал рабочих дней: темы, доступность и оценки. Прошедшие дни открывают отчёт,
@@ -26,6 +38,8 @@ export function CampaignMap(): JSX.Element {
   const stars = totalStars(progress)
   const rank = rankOf(stars)
   const current = CONTENT.days[sim.dayIndex] ?? null
+  const completed = CONTENT.days.filter((d) => progress.results[String(d.number)])
+  const passed = completed.filter((d) => (progress.results[String(d.number)]?.lessonScore ?? 0) >= CONTENT.progression.lessonPass)
 
   const begin = (): void => { play('drawer'); startDay() }
 
@@ -42,14 +56,29 @@ export function CampaignMap(): JSX.Element {
       </header>
 
       <div className="map-content">
-        <h1>{t('map.title')}</h1>
+        <div className="learning-heading">
+          <h1>{t('map.title')}</h1>
+          <span className="learning-count">Пройдено дней: {completed.length} из {CONTENT.days.length}</span>
+        </div>
+        <ol className="learning-path" aria-label="Путь обучения">
+          {path.map(({ from, to, label }) => (
+            <li key={from} data-done={sim.dayIndex >= to}
+              aria-current={current && current.number >= from && current.number <= to ? 'step' : undefined}>
+              <span className="mono">{from}–{to}</span> {label}
+            </li>
+          ))}
+        </ol>
         <div className="map-body">
           <section className="today-card" aria-label={t('map.today')}>
             {current ? (
               <>
                 <div className="kicker">{t('map.today')} · {formatDate(dateOf(sim.dayIndex))}</div>
-                <h2 className="today-skill">{current.skill.name}</h2>
+                <div className="learning-skill">
+                  <Emblem id={current.skill.emblem} size={56} />
+                  <h2 className="today-skill">{current.skill.name}</h2>
+                </div>
                 <p className="today-tag">{current.skill.tagline}</p>
+                <p className="learning-goal"><b>Цель:</b> {current.goals.find((g) => g.kind === 'main')?.text}</p>
                 <button type="button" className="primary big" onClick={begin}>
                   {t('map.start')} {current.number} <Icon name="arrowRight" />
                 </button>
@@ -76,7 +105,14 @@ export function CampaignMap(): JSX.Element {
               {CONTENT.days.map((d, i) => {
                 const result = progress.results[String(d.number)]
                 const state = i < sim.dayIndex ? 'done' : i === sim.dayIndex ? 'current' : 'locked'
-                const topic = <><span className="dc-skill">{d.skill.name}</span><span className="dc-title">{d.title}</span></>
+                const topic = (
+                  <>
+                    <span className="dc-skill">{d.skill.name}</span>
+                    <span className="dc-title">
+                      {d.title}{result?.lessonScore != null && ` · ${t('lesson.practice')}: ${percent(result.lessonScore)}`}
+                    </span>
+                  </>
+                )
                 return (
                   <tr key={d.id} className="day-card" data-state={state} aria-current={state === 'current' ? 'step' : undefined}>
                     <td className="dc-num mono">{String(d.number).padStart(2, '0')}</td>
@@ -108,6 +144,7 @@ export function CampaignMap(): JSX.Element {
                   <small>{t('map.nextRank')}: {rank.next.title} — {rank.next.minStars} <Star on size={12} /></small>
                 </div>
               )}
+              {completed.length > 0 && <p className="learning-passed">Зачётов за практику: <b>{passed.length}</b></p>}
               <div className="purse mono">{sim.kaizen.kp} KP · {sim.kaizen.influence} {t('map.influence')}</div>
             </div>
 
@@ -134,29 +171,49 @@ async function logout(): Promise<void> {
   window.location.reload()
 }
 
+function LessonScores({ result }: { result: DayResult }): JSX.Element {
+  const { lessonFirst, lessonAttempts, lessonScore } = result
+  return (
+    <section className="lesson-scores" aria-label={t('debrief.lesson')}>
+      <b>{t('debrief.lesson')}</b>
+      {lessonFirst != null && <span>Первая попытка: {percent(lessonFirst)}</span>}
+      {lessonScore != null && <span>Лучший результат: {percent(lessonScore)}</span>}
+      {lessonAttempts != null && <span>Попыток: {lessonAttempts}</span>}
+    </section>
+  )
+}
+
 function DayResultCard({ day, onClose }: { day: DayDef; onClose: () => void }): JSX.Element {
   const result = useCampaign((s) => s.progress.results[String(day.number)])
   return (
-    <div className="modal" role="dialog" aria-modal="true" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="row" style={{ flexWrap: 'nowrap', gap: 14 }}>
+    <div className="modal" role="dialog" aria-modal="true" aria-label={day.skill.name} onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose() }}>
+      <div className="modal-card learning-result" onClick={(e) => e.stopPropagation()}>
+        <div className="learning-skill">
           <Emblem id={day.skill.emblem} size={72} />
           <div>
             <div className="kicker">{t('map.day')} {day.number} · {day.title}</div>
-            <h2 style={{ margin: '4px 0' }}>{day.skill.name}</h2>
-            <div className="hand" style={{ fontSize: '1.3em' }}>{day.skill.tagline}</div>
+            <h2>{day.skill.name}</h2>
+            <div className="hand">{day.skill.tagline}</div>
           </div>
         </div>
-        <ul className="goal-list">
+        {result?.lessonScore != null && <LessonScores result={result} />}
+        {result && <b>Цели · {result.stars}/{day.goals.length} <Star on size={15} /></b>}
+        {result && <ul className="goal-list">
           {day.goals.map((g) => (
             <li key={g.id} data-done={result?.goals[g.id] === true}>
               <Icon name={result?.goals[g.id] ? 'check' : 'cross'} size={16} /> {g.text}
             </li>
           ))}
-        </ul>
-        {result && <p className="mono">{t('debrief.va')}: {Math.round(result.va * 100)} % · {t('debrief.closed')}: {result.closed}</p>}
+        </ul>}
+        {result && day.kind === 'work' && (
+          <p className="mono">{t('debrief.va')}: {percent(result.va)} · {t('debrief.closed')}: {result.closed}</p>
+        )}
+        {result && Object.entries(result.minigames).map(([id, score]) => (
+          <div key={id}>{id === 'dept' ? t('windows.dept') : t(`mg.name.${id}`)}: <b>{percent(score)}</b></div>
+        ))}
         {result?.rewards.map((r) => <p key={r} className="reward-line">{r}</p>)}
-        <button type="button" onClick={onClose}>{t('map.close')}</button>
+        <button type="button" onClick={onClose} autoFocus>{t('map.close')}</button>
       </div>
     </div>
   )

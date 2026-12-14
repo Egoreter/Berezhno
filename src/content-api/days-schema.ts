@@ -142,6 +142,10 @@ export const ProgressionSchema = z.object({
   ranks: z.array(z.object({ minStars: z.number().int().nonnegative(), title: z.string() })).min(1),
   lessonPass: z.number().min(0).max(1),
   lessonPassKp: z.number().int().nonnegative(),
+  decisionDays: z.array(z.number().int().positive()),
+  decisionMinute: z.number().int().positive(),
+  storyCitizens: z.array(z.string()).min(1),
+  freeChallenges: z.array(GoalSchema).min(1),
   defenseOutcomes: z.object({
     standard: z.number().int().nonnegative(),
     pilot: z.number().int().nonnegative(),
@@ -258,6 +262,7 @@ export const DefenseSchema = z.object({
     text: z.string(),
     armor: z.number().positive(),
     accepts: z.array(z.string()).min(1),
+    explain: z.string().min(1),
     win: z.string(),
     lose: z.string(),
   })).min(3),

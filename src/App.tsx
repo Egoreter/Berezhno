@@ -10,13 +10,13 @@ import { Backdrop } from './art/Backdrop'
 import { AuthScreen } from './app/AuthScreen'
 import { CampaignMap } from './app/CampaignMap'
 import { Scene } from './app/Scene'
+import { handoff } from './app/ShiftReview'
 import { WorkDay } from './app/WorkDay'
 import { Debrief, KaizenScreen } from './app/Debrief'
 import { LessonPlayer } from './lessons/LessonPlayer'
 import { MinigameHost } from './minigames/Screens'
 import { dateOf, weekdayName } from './sim'
 import { formatDate } from './ui/lookup'
-import './ui/theme.css'
 import './app/app.css'
 
 /**
@@ -57,7 +57,9 @@ function PhaseView({ phase, day, dayIndex }: { phase: Phase; day: DayDef | null;
       return <CampaignMap />
     case 'briefing':
     case 'epilogue': {
-      const lines = phase === 'briefing' ? day?.briefing ?? [] : day?.epilogue ?? []
+      const lines = phase === 'briefing'
+        ? [...handoff(useGame.getState().sim, useCampaign.getState().progress), ...(day?.briefing ?? [])]
+        : day?.epilogue ?? []
       const kicker = day ? `${t('map.day')} ${day.number} · ${weekdayName((dayIndex % 5) + 1)}, ${formatDate(dateOf(dayIndex))}` : ''
       return (
         <div className="scene-wrap">

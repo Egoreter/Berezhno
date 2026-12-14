@@ -10,6 +10,7 @@ import filesystemRaw from '../../content/filesystem/initial.json'
 import campaignRaw from '../../content/scenarios/campaign.json'
 import dialogueRaw from '../../content/dialogue/prologue-ch1.json'
 import stringsRaw from '../../content/ui/strings.ru.json'
+import shift from '../../content/ui/shift.ru.json'
 import minigamesRaw from '../../content/minigames.json'
 import progressionRaw from '../../content/progression.json'
 import {
@@ -53,7 +54,7 @@ const colleagues = parse(ColleaguesSchema, colleaguesRaw, 'colleagues/colleagues
 const filesystem = parse(FileSystemSchema, filesystemRaw, 'filesystem/initial.json')
 const campaign = parse(CampaignSchema, campaignRaw, 'scenarios/campaign.json')
 const dialogue = parse(DialogueSchema, dialogueRaw, 'dialogue/prologue-ch1.json')
-const strings = parse(StringsSchema, stringsRaw, 'ui/strings.ru.json')
+const strings = parse(StringsSchema, { ...stringsRaw, shift }, 'ui/strings.ru.json')
 const minigames = parse(MinigamesSchema, minigamesRaw, 'minigames.json')
 const progression = parse(ProgressionSchema, progressionRaw, 'progression.json')
 const days: DayDef[] = Object.entries(dayFiles)
@@ -71,6 +72,12 @@ function checkReferences(): void {
   const tplIds = new Set(templates.templates.map((t) => t.id))
   const kindIds = new Set(documents.kinds.map((k) => k.id))
   const citizenIds = new Set(authored.citizens.map((c) => c.id))
+  for (const id of progression.storyCitizens) {
+    if (!citizenIds.has(id)) problems.push(`progression/storyCitizens → ${id}`)
+  }
+  for (const n of progression.decisionDays) {
+    if (days[n - 1]?.kind !== 'work') problems.push(`progression/decisionDays → ${n}`)
+  }
   const colleagueIds = new Set<string>(colleagues.colleagues.map((c) => c.id))
   const nodeIds = new Set(kaizenTree.nodes.map((n) => n.id))
 

@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { CONTENT, t } from '../content-api'
+import { t } from '../content-api'
+import { useGame } from '../state/store'
+import { buildInquiry } from './inquiry'
 import { Portrait } from '../art/Portrait'
 import { Icon } from '../art/icons'
 import { play } from '../audio/foley'
 import { checkWhy, scoreInvestigation, type WhyAttempt } from './logic'
-import { MgFrame } from './Screens'
+import { MgFrame, ResultBar } from './Frame'
 
 /**
  * Расследование (день 10). Слева — лесенка «почему», справа — доска улик.
@@ -12,7 +14,7 @@ import { MgFrame } from './Screens'
  * В конце — меры: системные устраняют причину, наказание — только следствие.
  */
 export function Investigation({ onFinish }: { onFinish: (score: number) => void }): JSX.Element {
-  const def = CONTENT.minigames.fivewhys
+  const [def] = useState(() => buildInquiry(useGame.getState().sim))
   const [level, setLevel] = useState(0)
   const [attempts, setAttempts] = useState<WhyAttempt[][]>(() => def.chain.map(() => []))
   const [option, setOption] = useState<number | null>(null)
@@ -47,7 +49,7 @@ export function Investigation({ onFinish }: { onFinish: (score: number) => void 
   return (
     <MgFrame kicker={t('mg.name.fivewhys')} title={def.title} intro={def.intro}
       footer={score !== null
-        ? <><span className="result-stamp" data-pass={score >= 0.8}>{Math.round(score * 100)} %</span><button type="button" className="primary big" onClick={() => onFinish(score)} autoFocus>{t('mg.next')} <Icon name="arrowRight" /></button></>
+        ? <ResultBar game="fivewhys" score={score} onNext={() => onFinish(score)} />
         : chainDone
           ? <button type="button" className="primary big" disabled={measures.length !== 2} onClick={finish}>{t('whys.close')}</button>
           : reply?.ok
@@ -61,16 +63,16 @@ export function Investigation({ onFinish }: { onFinish: (score: number) => void 
             return <div key={i} className="why-solved"><span className="mono">{i + 1}</span><b>{s.question}</b><span>{ok.text}</span></div>
           })}
           {step && (
-            <div className="why-current">
+            <div key={level} className="why-current">
               <h3><span className="mono">{level + 1}.</span> {step.question}</h3>
               <div className="q-options col">
                 {step.options.map((o, i) => (
-                  <button key={i} type="button" aria-pressed={option === i} disabled={reply?.ok} onClick={() => { setOption(i); setReply(null) }}>{o.text}</button>
+                  <button key={i} type="button" autoFocus={i === 0} aria-pressed={option === i} disabled={reply?.ok} onClick={() => { setOption(i); setReply(null) }}>{o.text}</button>
                 ))}
               </div>
               <p className="attach">{t('whys.attached')}: <b>{evidence ? def.evidence.find((e) => e.id === evidence)?.title : t('whys.none')}</b></p>
               {reply && (
-                <div className="whys-reply" data-ok={reply.ok}>
+                <div role="status" className="whys-reply" data-ok={reply.ok}>
                   <Portrait id={reply.ok ? 'nina' : 'gai'} name="" age={40} mood={reply.ok ? 'smile' : 'stern'} size={48} />
                   <p>{reply.text}</p>
                 </div>
@@ -79,12 +81,12 @@ export function Investigation({ onFinish }: { onFinish: (score: number) => void 
           )}
           {chainDone && (
             <div className="root-cause">
-              <div className="kicker">{t('whys.root')}</div>
+              <div className="kicker">{def.rootTitle}</div>
               <p>{def.rootCause}</p>
               <h3>{t('whys.measures')}</h3>
               <div className="q-options col">
                 {def.countermeasures.map((c, i) => (
-                  <button key={i} type="button" aria-pressed={measures.includes(i)} disabled={score !== null}
+                  <button key={i} type="button" autoFocus={i === 0} aria-pressed={measures.includes(i)} disabled={score !== null}
                     data-right={score !== null ? c.systemic : undefined}
                     onClick={() => setMeasures((m) => (m.includes(i) ? m.filter((x) => x !== i) : m.length >= 2 ? [m[1]!, i] : [...m, i]))}>{c.text}</button>
                 ))}

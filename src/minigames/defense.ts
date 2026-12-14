@@ -1,4 +1,5 @@
 import { CONTENT, t, type DefenseDef } from '../content-api'
+import type { FlowEvidence } from '../campaign/progress'
 
 /**
  * Защита проекта (день 12, ТЗ §4.7, §8.10). Устроена как бой: у вопроса — скепсис,
@@ -9,15 +10,16 @@ import { CONTENT, t, type DefenseDef } from '../content-api'
 export type DossierInput = {
   vaFirst: number
   vaBest: number
-  leadFirst: number
-  leadLast: number
+  leadFirst: number | null
+  leadLast: number | null
+  flow?: FlowEvidence
   reworksFirst: number
   reworksLast: number
   overdueFirst: number
   overdueLast: number
   stopwatchDone: boolean
   scores: Readonly<Partial<Record<'observation' | 'vsm' | 'fivewhys' | 'pokayoke' | 'dept', number>>>
-  relieved: number
+  relieved: number | null
   standards: number
   kaizen: number
   inTime: number
@@ -41,12 +43,12 @@ function rawMetrics(i: DossierInput): Record<string, number> {
     va: Math.max(0, pct(i.vaBest - i.vaFirst)),
     stopwatch: (i.stopwatchDone ? 50 : 0) + (s.observation ?? 0) * 50,
     vsm: (s.vsm ?? 0) * 100,
-    leadTime: i.leadFirst > 0 ? Math.max(0, ((i.leadFirst - i.leadLast) / i.leadFirst) * 100) : 0,
+    leadTime: i.leadFirst && i.leadLast !== null ? Math.max(0, ((i.leadFirst - i.leadLast) / i.leadFirst) * 100) : 0,
     fivewhys: (s.fivewhys ?? 0) * 100,
     standards: i.standards,
     pokayoke: (s.pokayoke ?? 0) * 100,
     reworks: Math.max(0, i.reworksFirst - i.reworksLast),
-    bottleneck: (s.dept ?? 0) * 50 + Math.min(i.relieved, 5) * 10,
+    bottleneck: (s.dept ?? 0) * 50 + Math.min(i.relieved ?? 0, 5) * 10,
     kaizen: i.kaizen,
     citizens: i.inTime,
     overdue: Math.max(0, i.overdueFirst - i.overdueLast),
@@ -62,6 +64,16 @@ export function buildDossier(def: DefenseDef, input: DossierInput): Dossier {
   return out
 }
 
+function flowSummary(flow?: FlowEvidence): string {
+  if (!flow) return t('defense.noSheet')
+  const unit = t('summary.units.min')
+  const work = `№ ${flow.inNumber} · ${t('defense.work')} ${flow.worked} ${unit}`
+  if (flow.wait === null) return work
+  if (flow.revised === null) return `${work} · ${t('defense.route')} ${flow.wait} ${unit}`
+  const status = t(flow.applied ? 'defense.applied' : 'defense.proposed')
+  return `${work} · ${t('defense.forecast')} ${flow.wait} → ${flow.revised} ${unit} (${status})`
+}
+
 /** Подстановки для текста карточки: «Было {{vaFirst}} %…». */
 export function cardVars(input: DossierInput): Record<string, string> {
   const s = input.scores
@@ -70,16 +82,17 @@ export function cardVars(input: DossierInput): Record<string, string> {
     vaBest: String(pct(input.vaBest)),
     stopwatch: input.stopwatchDone ? t('defense.yes') : t('defense.no'),
     observation: String(pct(s.observation ?? 0)),
+    flow: flowSummary(input.flow),
     vsm: String(pct(s.vsm ?? 0)),
-    leadFirst: input.leadFirst.toFixed(1),
-    leadLast: input.leadLast.toFixed(1),
+    leadFirst: input.leadFirst?.toFixed(1) ?? '—',
+    leadLast: input.leadLast?.toFixed(1) ?? '—',
     fivewhys: String(pct(s.fivewhys ?? 0)),
     standards: String(input.standards),
     pokayoke: String(pct(s.pokayoke ?? 0)),
     reworksFirst: String(input.reworksFirst),
     reworksLast: String(input.reworksLast),
     bottleneck: (s.dept ?? 0) >= 1 ? t('defense.yes') : t('defense.no'),
-    relieved: String(input.relieved),
+    relieved: String(input.relieved ?? '—'),
     kaizen: String(input.kaizen),
     inTime: String(input.inTime),
     thanks: String(input.thanks),

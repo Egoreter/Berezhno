@@ -2,6 +2,7 @@ import { CONTENT, type KaizenNodeDef } from '../content-api'
 import type { SimState } from './types'
 import { applyOrderDelta } from './order'
 import { NEUTRAL_SHAPING, type FlowShaping } from './flow'
+import { wip } from './wip'
 
 /**
  * ТЗ §9. Дерево кайдзена. Эффекты узлов собираются в один набор множителей,
@@ -219,7 +220,7 @@ function applyNode(state: SimState, node: KaizenNodeDef, costKP: number, costInf
 
 /** Ловушки, чьи условия выполнены прямо сейчас. Игроку не сообщается (ТЗ §9.4). */
 export function activeTraps(state: SimState): string[] {
-  const wip = state.tasks.filter((t) => t.status === 'inWork' || t.status === 'waiting').length
+  const active = wip(state)
   const hasSop = state.kaizen.owned.includes('b6_sop')
   const out: string[] = []
   for (const id of state.kaizen.owned) {
@@ -227,7 +228,7 @@ export function activeTraps(state: SimState): string[] {
     if (!node?.trap) continue
     switch (node.trap.condition) {
       case 'always': out.push(id); break
-      case 'wipAbove': if (wip > node.trap.threshold) out.push(id); break
+      case 'wipAbove': if (active > node.trap.threshold) out.push(id); break
       case 'delegateWithoutSop': if (!hasSop) out.push(id); break
       default: break
     }

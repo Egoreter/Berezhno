@@ -9,5 +9,13 @@
   ],
   "lessonPass": 0.8,
   "lessonPassKp": 4,
+  "decisionDays": [3, 5, 7, 10, 11],
+  "decisionMinute": 240,
+  "storyCitizens": ["cit_selivestrova", "cit_kovalyov", "cit_gorbunova"],
+  "freeChallenges": [
+    { "id": "quality", "kind": "main", "type": "clean", "params": { "min": 4 }, "text": "С первого раза: закройте 4 дела без ошибок" },
+    { "id": "flow", "kind": "main", "type": "flow", "text": "Без переключений: войдите в состояние потока" },
+    { "id": "value", "kind": "main", "type": "va", "params": { "min": 0.45 }, "text": "Работа для граждан: доведите долю ценности до 45 %" }
+  ],
   "defenseOutcomes": { "standard": 6, "pilot": 4 }
 }

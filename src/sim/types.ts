@@ -75,6 +75,8 @@ export type Task = {
   registeredDay: number
   legalDeadlineDays: number
   status: TaskStatus
+  /** До откладывания дело уже занимало место у исполнителя. */
+  deferredInWork?: boolean
 
   hasRead: boolean
   basisRef: string | null
@@ -200,6 +202,7 @@ export type DayMetrics = {
   va: number
   wipEnd: number
   reworks: number
+  reliefs?: number
   closed: number
   arrived: number
   overdueCitizens: number
@@ -313,11 +316,21 @@ export type SimState = {
   maxWipToday: number
   /** Сколько раз за день игрок разгружал согласующего, по согласующим. */
   relievedToday: Record<string, number>
+
+  /** Решения утренних практик. Отсутствуют в сохранениях первой версии. */
+  deskScore?: number
+  weekPlan?: Record<string, number>
+  /** Уже зарегистрированные дела, ожидающие своего слота вне стола игрока. */
+  weekWave?: { start: number; nextCard: number; held: { slot: number; task: Task }[] }
+  devices?: string[]
 }
 
 /* ─── Ввод игрока (ТЗ §17.3) ──────────────────────────────────────── */
 
 export type PlayerInput =
+  | { t: 'sortDesk'; score: number }
+  | { t: 'planWeek'; placement: Record<string, number> }
+  | { t: 'installDevices'; ids: string[] }
   | { t: 'wait'; minutes: number }
   | { t: 'scanFeed'; pages: number }
   | { t: 'openTask'; taskId: string }

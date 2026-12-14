@@ -1,84 +1,49 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CONTENT, t, type DayDef, type Practice } from '../content-api'
-import { Figure } from '../art/figures'
 import { Icon } from '../art/icons'
-import { Portrait } from '../art/Portrait'
+import { LessonHints, Transfer } from './Guidance'
+import { LessonNotes } from './LessonNotes'
 import { scorePractice, initialOrder, type PracticeAnswer, type PracticeResult } from './scoring'
 import { useCampaign } from '../state/campaign'
 import { play } from '../audio/foley'
 
-/**
- * Урок перед днём: страницы блокнота наставника → практика → задание на день.
- * Урок можно пролистать, но практику — только решить: зачёт даёт очки, а цель
- * некоторых дней — практика без ошибок.
- */
+/** Практика → проверка → задание. При чтении памятки сохраняем ответы и разбор ошибок. */
 export function LessonPlayer({ day, onDone }: { day: DayDef; onDone: () => void }): JSX.Element {
-  const pages = day.lesson.pages
-  const [step, setStep] = useState(0)
-  const atPractice = step === pages.length
-  const atTask = step === pages.length + 1
-  const go = (d: number): void => { play('pageTurn'); setStep((s) => Math.max(0, Math.min(pages.length + 1, s + d))) }
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      // Кнопки сами обрабатывают Enter — иначе один Enter листает две страницы и проскакивает практику.
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return
-      if (step < pages.length && (e.key === 'ArrowRight' || e.key === 'Enter')) go(1)
-      if (step > 0 && step <= pages.length && e.key === 'ArrowLeft') go(-1)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
-  const mentor = CONTENT.colleagueById.get(day.mentor)
+  const [atTask, setAtTask] = useState(false)
+  const [reading, setReading] = useState(false)
+  const notesButton = useRef<HTMLButtonElement>(null)
 
   return (
-    <main className="lesson">
+    <main className="lesson" onKeyDown={(e) => {
+      if (reading && e.key === 'Escape') {
+        setReading(false)
+        notesButton.current?.focus()
+      }
+    }}>
       <header className="lesson-head">
-
         <div>
           <div className="kicker">{t('lesson.kicker')} · {t('map.day')} {day.number}</div>
           <h1>{day.skill.name}</h1>
         </div>
         <ol className="lesson-steps" aria-label={t('lesson.progress')}>
-          {pages.map((p, i) => <li key={p.title} data-on={i === step} data-done={i < step}>{i + 1}</li>)}
-          <li data-on={atPractice} data-done={atTask}><Icon name="check" size={14} /></li>
-          <li data-on={atTask}><Icon name="flag" size={14} /></li>
+          <li data-on={!atTask} data-done={atTask} aria-current={!atTask ? 'step' : undefined}>1 · {t('lesson.practice')}</li>
+          <li data-on={atTask} aria-current={atTask ? 'step' : undefined}>2 · Задание</li>
         </ol>
+        <button type="button" ref={notesButton} aria-expanded={reading}
+          onClick={() => { play('pageTurn'); setReading(!reading) }}>
+          {reading ? (atTask ? t('lesson.toTask') : 'К практике') : 'Разбор урока'}
+        </button>
       </header>
-
-      <div className="notebook" data-reading={!atPractice && !atTask}>
-        {step < pages.length && (
-          <>
-            <section className="nb-page nb-left">
-              <Figure id={pages[step]!.figure} className="nb-figure" />
-            </section>
-            <section className="nb-page nb-right">
-              <h2>{pages[step]!.title}</h2>
-              <p className="nb-text">{pages[step]!.text}</p>
-              {pages[step]!.example && (
-                <aside className="sticky-note"><b>{t('lesson.inOffice')}</b> {pages[step]!.example}</aside>
-              )}
-              {mentor && (
-                <div className="nb-sign">
-                  <Portrait id={mentor.id} name={mentor.name} age={mentor.age} mood={step === 0 ? 'neutral' : 'smile'} size={56} />
-                  <span>{t('lesson.signed')}</span>
-                </div>
-              )}
-            </section>
-          </>
-        )}
-        {atPractice && <PracticeView day={day} onNext={() => go(1)} />}
-        {atTask && <Assignment day={day} />}
+      {reading && <LessonNotes day={day} />}
+      <div className="notebook" hidden={reading}>
+        {atTask ? <Assignment day={day} /> : <PracticeView day={day} onNext={() => { play('pageTurn'); setAtTask(true) }} />}
       </div>
-
-      <footer className="lesson-foot">
-        <button type="button" disabled={step === 0 || atTask} onClick={() => go(-1)}><Icon name="arrowLeft" /> {t('lesson.back')}</button>
-        <span className="muted">{day.skill.tagline}</span>
-        {step < pages.length && <button type="button" className="primary" onClick={() => go(1)}>{t('lesson.next')} <Icon name="arrowRight" /></button>}
-        {atTask && <button type="button" className="primary big" onClick={onDone} autoFocus>{t('lesson.toWork')} <Icon name="arrowRight" /></button>}
-        {atPractice && <span />}
-      </footer>
+      {atTask && !reading && (
+        <footer className="lesson-foot">
+          <span className="muted">{day.skill.tagline}</span>
+          <button type="button" className="primary big" onClick={onDone} autoFocus>{t('lesson.toWork')} <Icon name="arrowRight" /></button>
+        </footer>
+      )}
     </main>
   )
 }
@@ -113,12 +78,25 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
     record(r.score)
     play(r.score >= pass ? 'stamp' : 'paperDrop')
   }
-  const retry = (): void => { setResult(null); setAnswer(emptyAnswer(p, day.number)) }
+  const retry = (): void => {
+    if (!result) return
+    const keep = <T,>(x: T, i: number): T | null => result.correct[i] ? x : null
+    if (answer.type === 'choose') {
+      setAnswer({ ...answer, picks: answer.picks.map(keep) })
+    } else if (answer.type === 'sort') {
+      setAnswer({ ...answer, picks: answer.picks.map(keep) })
+    } else if (answer.type === 'calc') {
+      setAnswer({ ...answer, values: answer.values.map(keep) })
+    }
+    setResult(null)
+  }
 
   return (
     <section className="nb-page nb-full practice">
-      <div className="kicker">{t('lesson.practice')}</div>
-      <h2>{p.prompt}</h2>
+      <div className="practice-prompt">
+        <h2>{p.prompt}</h2>
+        {!result && <LessonHints day={day} />}
+      </div>
 
       {p.type === 'choose' && answer.type === 'choose' && p.items.map((it, i) => (
         <div key={i} className="q" data-result={result ? String(result.correct[i]) : undefined}>
@@ -130,7 +108,7 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
                 onClick={() => setAnswer({ ...answer, picks: answer.picks.map((x, j) => (j === i ? k : x)) })}>{o}</button>
             ))}
           </div>
-          {result && <p className="q-explain">{it.explain}</p>}
+          {result && <Feedback correct={result.correct[i]!} answer={it.options[it.answer]!} explain={it.explain} />}
         </div>
       ))}
 
@@ -146,7 +124,7 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
                     onClick={() => setAnswer({ ...answer, picks: answer.picks.map((x, j) => (j === i ? b.id : x)) })}>{b.label}</button>
                 ))}
               </div>
-              {result && <p className="q-explain">{it.explain}</p>}
+              {result && <Feedback correct={result.correct[i]!} answer={p.buckets.find((b) => b.id === it.bucket)!.label} explain={it.explain} />}
             </div>
           ))}
         </div>
@@ -168,7 +146,12 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
           ))}
         </ol>
       )}
-      {p.type === 'order' && result && <p className="q-explain">{p.explain}</p>}
+      {p.type === 'order' && result && (
+        <p className="q-explain">
+          <b>Верный порядок:</b> {p.steps.join(' → ')}.<br />
+          {p.explain} Цвет отмечает точные места, а баллы даёт самая длинная цепочка шагов в верном порядке.
+        </p>
+      )}
 
       {p.type === 'calc' && answer.type === 'calc' && p.items.map((it, i) => (
         <div key={i} className="q" data-result={result ? String(result.correct[i]) : undefined}>
@@ -182,8 +165,14 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
         </div>
       ))}
 
+      {result && <Transfer day={day} />}
       <div className="practice-foot">
-        {!result && <button type="button" className="primary" disabled={!ready} onClick={check}>{t('lesson.check')}</button>}
+        {!result && (
+          <>
+            <button type="button" className="primary" disabled={!ready} onClick={check}>{t('lesson.check')}</button>
+            <span className="muted">{t('lesson.pass')} от {Math.round(pass * 100)} % · учитывается лучший результат</span>
+          </>
+        )}
         {result && (
           <>
             <span className="result-stamp" data-pass={result.score >= pass}>{result.score >= pass ? t('lesson.pass') : t('lesson.fail')}</span>
@@ -195,6 +184,10 @@ function PracticeView({ day, onNext }: { day: DayDef; onNext: () => void }): JSX
       </div>
     </section>
   )
+}
+
+function Feedback({ correct, answer, explain }: { correct: boolean; answer: string; explain: string }): JSX.Element {
+  return <p className="q-explain"><b>{correct ? 'Верно.' : `Верный ответ: ${answer}`}</b> {explain}</p>
 }
 
 function swap(list: readonly number[], a: number, b: number): number[] {
@@ -211,6 +204,7 @@ function Assignment({ day }: { day: DayDef }): JSX.Element {
     <section className="nb-page nb-full assignment">
       <div className="kicker">{t('lesson.task')}</div>
       <h2>{day.title}</h2>
+      <Transfer day={day} />
       <ul className="goal-list big">
         {day.goals.map((g) => (
           <li key={g.id} data-kind={g.kind}><span className="goal-kind">{t(`goals.kind.${g.kind}`)}</span> {g.text}</li>

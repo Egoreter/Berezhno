@@ -33,13 +33,11 @@ test('регистрация, первый рабочий день, сохран
   await expect(page.locator('.day-card[data-state="locked"] button')).toHaveCount(0)
   await page.locator('.today-card button.primary').click()
 
-  // Планёрка: сцена с Любой и Ниной. Пропускаем — к уроку.
+  // Планёрка: пропускаем — сразу к практике.
   await expect(page.locator('.scene')).toBeVisible()
   await page.keyboard.press('Escape')
 
-  // Урок: три страницы блокнота, затем практика.
   await expect(page.locator('.lesson h1')).toHaveText('Ценность глазами гражданина')
-  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: /Дальше/ }).click()
   const answers = [2, 1, 2]
   const questions = page.locator('.practice .q')
   for (let i = 0; i < answers.length; i++) await questions.nth(i).locator('.q-options button').nth(answers[i]!).click()
@@ -50,7 +48,7 @@ test('регистрация, первый рабочий день, сохран
   await page.getByRole('button', { name: /К работе/ }).click()
 
   // Рабочий день: цели в правой панели, окна и очередь работают отдельно.
-  await page.keyboard.press('Escape')
+  await expect(page.locator('.tour-card')).toHaveCount(0)
   await expect(page.locator('.topbar .day-chip')).toContainText('День 1')
   const goals = page.getByRole('region', { name: 'Цели дня' })
   const toggleGoals = goals.getByRole('button')

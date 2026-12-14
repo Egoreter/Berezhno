@@ -31,17 +31,17 @@ export const TOUR_STEPS: readonly Step[] = [
 const SEEN_KEY = 'bk.tutorialDone'
 const CARD_W = 420
 
-/** Что было до обучения: окна, открытые игроком, не закрываем, скорость возвращаем. */
-let before: { windows: Set<WindowId>; speed: number } = { windows: new Set(), speed: 1 }
+/** Справка не должна снимать паузу игрока, менять его раскладку или выбор дела. */
+type Desk = Pick<ReturnType<typeof useGame.getState>, 'windows' | 'topZ' | 'speed' | 'selectedTaskId'>
+let before: Desk | null = null
+let trigger: HTMLElement | null = null
 
-/** Запуск обучения: при первом входе и по кнопке «?». */
+/** Повторяемый тур по кнопке «?». */
 export function startTutorial(): void {
   const g = useGame.getState()
   if (g.tourStep !== null) return
-  before = {
-    windows: new Set((Object.keys(g.windows) as WindowId[]).filter((w) => g.windows[w].open)),
-    speed: g.speed || 1,
-  }
+  before = { windows: g.windows, topZ: g.topZ, speed: g.speed, selectedTaskId: g.selectedTaskId }
+  trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null
   g.setSpeed(0)
   g.setTourStep(0)
 }
@@ -61,7 +61,7 @@ function place(r: DOMRect | null): CSSProperties {
   const vh = window.innerHeight
   const gap = 14
   const room = 230
-  const left = Math.min(Math.max(12, r.left), vw - CARD_W - 12)
+  const left = Math.max(12, Math.min(r.left, vw - CARD_W - 12))
   if (vh - r.bottom > room) return { left, top: r.bottom + gap }
   if (r.top > room) return { left, bottom: vh - r.top + gap }
   if (vw - r.right > CARD_W + gap * 2) return { left: r.right + gap, top: Math.max(12, r.top) }
@@ -74,8 +74,6 @@ export function Tutorial(): JSX.Element | null {
   const setStep = useGame((s) => s.setTourStep)
   const [rect, setRect] = useState<DOMRect | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
-
-  // Тур по интерфейсу запускает первый рабочий день (src/app/WorkDay.tsx), а не сам компонент.
 
   const current = step === null ? null : TOUR_STEPS[step] ?? null
 
@@ -110,6 +108,18 @@ export function Tutorial(): JSX.Element | null {
     if (step === null) return
     const onKey = (e: KeyboardEvent): void => {
       e.stopPropagation()
+      if (e.key === 'Tab') {
+        const buttons = nextRef.current?.parentElement?.querySelectorAll('button')
+        if (!buttons?.length) return
+        const first = buttons[0]!
+        const last = buttons[buttons.length - 1]!
+        if (document.activeElement === (e.shiftKey ? first : last)) {
+          e.preventDefault()
+          ;(e.shiftKey ? last : first).focus()
+        }
+        return
+      }
+      if ((e.key === 'Enter' || e.key === ' ') && e.target instanceof HTMLButtonElement) return
       const handled: Record<string, () => void> = {
         Enter: () => go(1),
         ArrowRight: () => go(1),
@@ -127,13 +137,10 @@ export function Tutorial(): JSX.Element | null {
 
   function finish(): void {
     markSeen()
-    const g = useGame.getState()
-    for (const s of TOUR_STEPS) {
-      if (s.open && s.open !== 'sed' && !before.windows.has(s.open)) g.closeWindow(s.open)
-    }
-    g.openWindow('sed')
-    g.setSpeed(before.speed)
-    setStep(null)
+    useGame.setState({ ...before, tourStep: null })
+    before = null
+    trigger?.focus()
+    trigger = null
     setRect(null)
   }
 
@@ -163,6 +170,7 @@ export function Tutorial(): JSX.Element | null {
         )}
         <h2 id="tour-title">{t(`tutorial.steps.${current.id}.title`)}</h2>
         <p aria-live="polite">{t(`tutorial.steps.${current.id}.text`)}</p>
+        {current.id === 'notebook' && <p>Откройте «Разбор урока», чтобы вернуться к схемам и примерам.</p>}
         <div className="tour-acts">
           {!isLast && (
             <button type="button" className="tour-skip" onClick={finish}>

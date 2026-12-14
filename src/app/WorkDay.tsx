@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { t, type DayDef, type DayEvent, type Line } from '../content-api'
+import { t, type DayDef, type DayEvent, type Line, type PanelId } from '../content-api'
+import { hasKanban } from '../campaign/kanban'
 import { Stage } from '../ui/Stage'
 import { Window } from '../ui/Window'
 import { startTutorial, tourSeen } from '../ui/Tutorial'
 import { useGame } from '../state/store'
 import { useCampaign } from '../state/campaign'
-import { evaluateGoals, type GoalStatus } from '../campaign/goals'
+import { evaluateGoals, freeChallenge, type GoalStatus } from '../campaign/goals'
+import { shiftOptions } from '../campaign/choices'
+import { ShiftChoice } from './ShiftChoice'
 import { Scene } from './Scene'
 import { KanbanBoard, DeptBoard, StopwatchWidget } from './Panels'
 import { Icon } from '../art/icons'
@@ -21,27 +24,29 @@ export function WorkDay({ day }: { day: DayDef | null }): JSX.Element {
   const shown = useCampaign((s) => s.progress.shownEvents)
   const markEvent = useCampaign((s) => s.markEvent)
   const ending = useCampaign((s) => s.progress.ending)
+  const decided = useCampaign((s) => !!s.progress.decision)
+  const touring = useGame((s) => s.tourStep !== null)
   const sim = useGame((s) => s.sim)
-  const panels = day?.mechanics.panels ?? []
+  const panels: PanelId[] = day ? [...day.mechanics.panels] : ['dept']
+  if (hasKanban(sim) && !panels.includes('kanban')) panels.push('kanban')
 
-  // Первый день — тур по интерфейсу, если игрок его ещё не видел.
+  // Автотур только для сценариев, которые явно его запрашивают.
   useEffect(() => {
     if (day?.mechanics.tour && !tourSeen()) startTutorial()
   }, [day])
 
   const pending = useMemo(() => nextEvent(day, sim.tick, sim.dayOver, shown, sim.stopwatch), [day, sim.tick, sim.dayOver, shown, sim.stopwatch])
 
-  // Сцена ставит время на паузу: пока говорят — не работают.
-  useEffect(() => {
-    if (pending) useGame.getState().setSpeed(0)
-  }, [pending?.id])
+  // Если события совпали, сначала заканчиваем разговор, затем предлагаем выбор.
+  const options = pending || decided || touring ? [] : shiftOptions(sim)
+  const suspended = !!pending || options.length > 0
 
   const finish = (ev: { id: string; effect?: DayEvent['effect'] }): void => {
     markEvent(ev.id)
     const g = useGame.getState()
     if (ev.effect?.type === 'stopwatch') g.dispatch({ t: 'startStopwatch' })
     if (ev.effect?.type === 'panel') g.openWindow(ev.effect.panel)
-    g.setSpeed(1)
+
   }
 
   // Конец дня переводит фазу ровно один раз: эффект может сработать повторно (StrictMode, перезагрузка).
@@ -56,12 +61,13 @@ export function WorkDay({ day }: { day: DayDef | null }): JSX.Element {
   }
 
   return (
-    <Stage panels={panels} onDayOver={onDayOver} onRestart={day ? restartDay : undefined} room={room} goals={day && <DayGoals day={day} />}>
+    <Stage panels={panels} suspended={suspended} onDayOver={onDayOver} onRestart={day ? restartDay : undefined} room={room} goals={<DayGoals day={day} />}>
       {panels.includes('kanban') && <Window id="kanban" title={t('windows.kanban')}><KanbanBoard /></Window>}
       {panels.includes('dept') && <Window id="dept" title={t('windows.dept')}><DeptBoard /></Window>}
       {panels.includes('stopwatch') && <StopwatchWidget />}
 
-      {day && !pending && <MentorHint day={day} />}
+      {day && !suspended && !touring && <MentorHint day={day} />}
+      {options.length > 0 && <ShiftChoice options={options} sim={sim} />}
       {pending && <Scene key={pending.id} overlay lines={pending.lines} onDone={() => finish(pending)} />}
     </Stage>
   )
@@ -95,17 +101,18 @@ function nextEvent(
 
 /* ─── Цели смены ──────────────────────────────────────────────────── */
 
-function DayGoals({ day }: { day: DayDef }): JSX.Element {
+function DayGoals({ day }: { day: DayDef | null }): JSX.Element {
   const sim = useGame((s) => s.sim)
   const progress = useCampaign((s) => s.progress)
   const [open, setOpen] = useState(true)
-  const statuses = evaluateGoals(day.goals, { sim, final: false, minigames: progress.minigames, lessonScore: progress.lessonScore })
+  const title = t(day ? 'goals.title' : 'shift.challenge')
+  const statuses = evaluateGoals(day?.goals ?? [freeChallenge(sim.dayIndex)], { sim, final: false, minigames: progress.minigames, lessonScore: progress.lessonScore })
   const done = statuses.filter((s) => s.done).length
 
   return (
-    <section className="day-goals" aria-label={t('goals.title')}>
+    <section className="day-goals" aria-label={title}>
       <button type="button" className="gs-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <span>{t('goals.title')}</span>
+        <span>{title}</span>
         <span className="mono">{done}/{statuses.length}</span>
       </button>
       {open && (

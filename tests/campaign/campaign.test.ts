@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CONTENT, type DayDef, type GoalDef } from '../../src/content-api'
-import { createInitialState, startNextDay, tick, endDay, myWip, type SimState, type Task } from '../../src/sim'
+import { createInitialState, startNextDay, tick, endDay, myWip, Tasks, type SimState, type Task } from '../../src/sim'
 import { evaluateGoal, evaluateGoals, starsOf, type GoalContext } from '../../src/campaign/goals'
 import {
   initialProgress, phasesOf, nextPhase, totalStars, rankOf, mergeResult, rewardsEarned, debriefTier,
@@ -94,6 +94,37 @@ describe('кампания в ядре', () => {
     expect(next.maxWipToday).toBe(myWip(next))
   })
 
+  it('отложенный черновик занимает место до передачи на визу, а просто прочитанное письмо — нет', () => {
+    let s = createInitialState({ seed: 5 })
+    const taskId = s.tasks[0]!.id
+    s = tick(s, { t: 'openTask', taskId })
+    s = tick(s, { t: 'defer', taskId })
+    expect(myWip(s)).toBe(0)
+    s = tick(s, { t: 'compose', taskId, templateId: null })
+    s = tick(s, { t: 'defer', taskId })
+    expect(myWip(s)).toBe(1)
+    expect(Tasks.wip(s)).toBe(1)
+    s = tick(s, { t: 'takeToWork', taskId: s.tasks[1]!.id })
+    expect(s.maxWipToday).toBe(2)
+    s = tick(s, { t: 'sendToVisa', taskId })
+    expect(myWip(s)).toBe(1)
+    expect(Tasks.wip(s)).toBe(2)
+  })
+
+  it('стандарт отдела учитывает начало ответа из СЭД ровно один раз, как и с доски', () => {
+    const start = tick(createInitialState({ seed: 5 }), { t: 'grant', nodeId: 'b8_wiplimit' })
+    const taskId = start.tasks[0]!.id
+    const direct = tick(start, { t: 'compose', taskId, templateId: null })
+    const taken = tick(start, { t: 'takeToWork', taskId })
+    expect(direct.standardsFollowed).toBe(1)
+    expect(tick(taken, { t: 'compose', taskId, templateId: null }).standardsFollowed).toBe(1)
+    const paused = tick(taken, { t: 'defer', taskId })
+    expect(myWip(paused)).toBe(1)
+    expect(tick(paused, { t: 'takeToWork', taskId }).standardsFollowed).toBe(1)
+    const full = start.tasks.slice(1, 7).reduce((s, task) => tick(s, { t: 'takeToWork', taskId: task.id }), start)
+    expect(tick(full, { t: 'compose', taskId, templateId: null }).standardsViolated).toBe(1)
+  })
+
   it('разгрузить согласующего: минуты игрока тратятся, ожидание у документов в его очереди сокращается', () => {
     let s = createInitialState({ seed: 21 })
     const task = s.tasks.find((t) => CONTENT.docKindById.get(t.docKindId)?.route[0]?.actor === 'plotnikov')
@@ -145,6 +176,30 @@ describe('цели дня', () => {
     expect(evaluateGoal(g, ctx(s)).failed).toBe(true)
     const ok = createInitialState({ seed: 5 })
     expect(evaluateGoal(g, ctx(endDay(ok), { final: true })).done).toBe(true)
+  })
+
+  it('высокая доля ценности без единого закрытого дела не даёт звезду или победу в свободной смене', () => {
+    const sim = createInitialState({ seed: 5 })
+    const read = tick(sim, { t: 'openTask', taskId: sim.tasks[0]!.id })
+    const finished = closeCleanly(sim, sim.tasks[0]!)
+    const goals = [...CONTENT.days.flatMap((d) => d.goals), ...CONTENT.progression.freeChallenges].filter((g) => g.type === 'va')
+    expect(goals).toHaveLength(4)
+    for (const g of goals) {
+      expect(evaluateGoal(g, ctx(read, { final: true }))).toMatchObject({ done: false, failed: true })
+      expect(evaluateGoal(g, ctx(read)).progress).toContain('нет закрытых дел')
+      expect(evaluateGoal(g, ctx({ ...finished, minutes: read.minutes }, { final: true })).done).toBe(true)
+    }
+  })
+
+  it('дни 6 и 7: за уход без единого закрытого дела нет звезды за соблюдение лимита', () => {
+    const sim = createInitialState({ seed: 5 })
+    const worked = closeCleanly(sim, sim.tasks[0]!)
+    for (const n of [6, 7]) {
+      const g = day(n).goals.find((x) => x.type === 'overtimeMax' || x.type === 'wipMax')!
+      expect(evaluateGoal(g, ctx(sim))).toMatchObject({ done: false, pending: true })
+      expect(evaluateGoal(g, ctx(endDay(sim), { final: true }))).toMatchObject({ done: false, failed: true })
+      expect(evaluateGoal(g, ctx(endDay(worked), { final: true })).done).toBe(true)
+    }
   })
 
   it('мини-игра и урок: порог по счёту, не сыграно — ожидает', () => {

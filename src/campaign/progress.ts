@@ -1,4 +1,6 @@
 import { CONTENT, type DayDef } from '../content-api'
+import type { Intervention } from './department'
+import type { Decision } from './choices'
 
 /**
  * Прогресс кампании: где игрок в дне, что он сделал за прошедшие дни, какой у него ранг.
@@ -7,7 +9,18 @@ import { CONTENT, type DayDef } from '../content-api'
 
 export type Phase = 'map' | 'briefing' | 'lesson' | 'morning' | 'work' | 'evening' | 'debrief' | 'kaizen' | 'epilogue'
 
-export type DayResult = {
+type LessonHistory = {
+  /** В сохранениях первой версии известен только лучший балл. */
+  lessonFirst?: number | null
+  lessonAttempts?: number
+}
+
+export type DayResult = LessonHistory & {
+  decision?: Decision
+  trialLimit?: number
+  minutes?: number
+  peakWip?: number
+  leadDays?: number
   stars: number
   goals: Record<string, boolean>
   va: number
@@ -20,7 +33,22 @@ export type DayResult = {
 
 export type Ending = 'standard' | 'pilot' | 'reject'
 
-export type Progress = {
+/** Снимок на момент разбора, до изменения маршрута и очередей следующих дней. */
+export type FlowEvidence = {
+  inNumber: number
+  worked: number
+  wait: number | null
+  revised: number | null
+  applied: boolean
+  score: number
+}
+
+export type Progress = LessonHistory & {
+  flowEvidence?: FlowEvidence
+  decision?: Decision
+  trialLimit?: number
+  intervention?: Intervention
+  previousAttempt?: DayResult
   version: 1
   /** Индекс текущего дня — совпадает с sim.dayIndex. */
   day: number
@@ -46,6 +74,8 @@ export function initialProgress(): Progress {
     version: 1,
     day: 0,
     phase: 'map',
+    lessonFirst: null,
+    lessonAttempts: 0,
     lessonScore: null,
     minigames: {},
     shownEvents: [],

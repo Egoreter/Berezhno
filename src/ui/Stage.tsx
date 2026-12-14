@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import { CONTENT, dayAt, t, type PanelId } from '../content-api'
-import { useGame, type WindowId } from '@state/store'
+import { activeWindow, useGame, type WindowId } from '@state/store'
 import { Fatigue, Tasks, dateOf, formatClock, isOvertime, minuteOfDay, weekdayName } from '@sim/index'
-import { formatDate } from './lookup'
+import { citizenName, formatDate, shortName } from './lookup'
 import { Window } from './Window'
 import { Sed, DocumentCard } from './sed/Sed'
 import { Files } from './files/Files'
@@ -21,6 +21,8 @@ import { play, setAmbienceVolume, setFoleyVolume, startAmbience } from '../audio
  */
 
 type Props = {
+  /** Сцена или решение временно блокируют работу, не меняя выбранную скорость. */
+  suspended?: boolean
   /** Доски дня: канбан (клавиша 4), доска отдела (клавиша 5). */
   panels?: readonly PanelId[]
   /** День закончился: ушли домой или наступило 22:00. */
@@ -35,7 +37,7 @@ type Props = {
 
 const HOTKEYS: Record<string, WindowId> = { '1': 'sed', '2': 'files', '3': 'notebook', '4': 'kanban', '5': 'dept' }
 
-export function Stage({ panels = [], onDayOver, onRestart, children, goals, room }: Props): JSX.Element {
+export function Stage({ panels = [], suspended = false, onDayOver, onRestart, children, goals, room }: Props): JSX.Element {
   const sim = useGame((s) => s.sim)
   const settings = useGame((s) => s.settings)
   const speed = useGame((s) => s.speed)
@@ -44,6 +46,7 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
   const finishDay = useGame((s) => s.finishDay)
   const openWindow = useGame((s) => s.openWindow)
   const windows = useGame((s) => s.windows)
+  const task = useGame((s) => s.sim.tasks.find((x) => x.id === s.selectedTaskId))
   const lastPulse = useGame((s) => s.lastPulse)
   const startedRef = useRef(false)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -65,11 +68,11 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
 
   /* Ход времени в простое: пауза / 1× / 2× / 4× (ТЗ §17.3). */
   useEffect(() => {
-    if (speed === 0 || sim.dayOver) return
+    if (suspended || speed === 0 || sim.dayOver) return
     const ms = (CONTENT.balance.time.realSecondsPerTick * 1000) / speed
     const id = window.setInterval(idleMinute, ms)
     return () => window.clearInterval(id)
-  }, [speed, sim.dayOver, idleMinute])
+  }, [suspended, speed, sim.dayOver, idleMinute])
 
   useEffect(() => {
     if (!sim.dayOver) return
@@ -79,6 +82,7 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
 
   /* Звуковой ландшафт кабинета включается с первым действием игрока. */
   useEffect(() => {
+    if (suspended) return
     const kick = (): void => {
       if (startedRef.current) return
       startedRef.current = true
@@ -90,10 +94,13 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
       window.removeEventListener('pointerdown', kick)
       window.removeEventListener('keydown', kick)
     }
-  }, [settings.volumeAmbience])
+  }, [suspended, settings.volumeAmbience])
 
   useEffect(() => { setFoleyVolume(settings.volumeFoley) }, [settings.volumeFoley])
-  useEffect(() => { setAmbienceVolume(settings.volumeAmbience) }, [settings.volumeAmbience])
+  useEffect(() => {
+    setAmbienceVolume(suspended ? 0 : settings.volumeAmbience)
+    return () => setAmbienceVolume(0)
+  }, [suspended, settings.volumeAmbience])
 
   useEffect(() => {
     const root = document.documentElement
@@ -104,8 +111,9 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
 
   /* Горячие клавиши: всё проходится с клавиатуры (ТЗ §19.1). */
   useEffect(() => {
+    if (suspended) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.defaultPrevented) return
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || useGame.getState().tourStep !== null) return
       const target = e.target
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select'))) return
       const w = HOTKEYS[e.key]
@@ -118,11 +126,11 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [openWindow, setSpeed, speed, panels])
+  }, [suspended, openWindow, setSpeed, speed, panels])
 
   const light = useLight()
   const band = Fatigue.band(sim.stamina)
-  const dayProgress = Math.min(1, minuteOfDay(sim.tick) / CONTENT.balance.time.normalEndMinute)
+
 
   return (
     <div
@@ -138,57 +146,58 @@ export function Stage({ panels = [], onDayOver, onRestart, children, goals, room
       } as React.CSSProperties}
     >
       <Backdrop tidy={room?.tidy ?? false} board={room?.board ?? false} diploma={room?.diploma ?? false} minute={sim.tick} />
-      <TopBar barRef={barRef} dayProgress={dayProgress} onEndDay={finishDay} onRestart={onRestart} />
+      <TopBar barRef={barRef} onEndDay={finishDay} onRestart={onRestart} />
 
       <nav className="shortcuts" aria-label={t('app.title')}>
         <Shortcut id="sed" hotkey="1" icon="sed" label={t('windows.sed')} badge={sim.tasks.filter((x) => x.status === 'new').length} />
+        {windows.doc.open && task && <Shortcut id="doc" icon="mail" label={`${t('windows.doc')} № ${task.inNumber}`} />}
         <Shortcut id="files" hotkey="2" icon="files" label={t('windows.files')} />
         <Shortcut id="notebook" hotkey="3" icon="notebook" label={t('windows.notebook')} />
         {panels.includes('kanban') && <Shortcut id="kanban" hotkey="4" icon="kanban" label={t('windows.kanban')} />}
         {panels.includes('dept') && <Shortcut id="dept" hotkey="5" icon="dept" label={t('windows.dept')} />}
+        <div className="minimized">
+          {Object.values(windows).filter((w) => w.open && w.minimized).map((w) => (
+            <button key={w.id} type="button" title={t('queue.expand')} onClick={() => openWindow(w.id)}>
+              ↑ {t(`windows.${w.id}`)}
+            </button>
+          ))}
+        </div>
       </nav>
 
       <Window id="sed" title={t('windows.sed')}><Sed /></Window>
       <Window id="files" title={t('windows.files')}><Files /></Window>
-      <Window id="doc" title={t('sed.card.title')}><DocumentCard /></Window>
+      <Window id="doc" title={task ? `${t('sed.card.title')} № ${task.inNumber} · ${shortName(citizenName(sim, task.citizenId))}` : t('sed.card.title')}><DocumentCard /></Window>
       <Window id="notebook" title={t('windows.notebook')}><Notebook /></Window>
       {children}
 
-      <Queue goals={goals} />
-      <Interrupts />
+      <Queue goals={goals} notices={<Interrupts />} />
       <Tutorial />
-
-      {/* Свёрнутые окна возвращаются щелчком — иначе их не найти */}
-      <div className="minimized">
-        {(Object.values(windows) as (typeof windows)[WindowId][])
-          .filter((w) => w.open && w.minimized)
-          .map((w) => (
-            <button key={w.id} type="button" onClick={() => useGame.getState().toggleMinimize(w.id)}>
-              {t(`windows.${w.id}`)}
-            </button>
-          ))}
-      </div>
     </div>
   )
 }
 
-function Shortcut({ id, hotkey, icon, label, badge }: { id: WindowId; hotkey: string; icon: string; label: string; badge?: number }): JSX.Element {
+function Shortcut({ id, hotkey, icon, label, badge }: { id: WindowId; hotkey?: string; icon: string; label: string; badge?: number }): JSX.Element {
   const openWindow = useGame((s) => s.openWindow)
+  const current = useGame(activeWindow) === id
   return (
-    <button type="button" className="shortcut" data-tour={`shortcut-${id}`} title={`${t('topbar.hotkey')} ${hotkey}`} onClick={() => { openWindow(id); play('drawer') }}>
-      <span className="key" aria-hidden="true">{hotkey}</span>
+    <button type="button" className="shortcut" data-tour={`shortcut-${id}`} aria-keyshortcuts={hotkey}
+      title={hotkey ? `${label} · ${t('topbar.hotkey')} ${hotkey}` : label} aria-current={current ? 'true' : undefined}
+      onClick={() => { openWindow(id); play('drawer') }}>
+      {hotkey && <span className="key" aria-hidden="true">{hotkey}</span>}
       <span className="glyph" aria-hidden="true"><Icon name={icon} size={23} /></span>
-      {label}
+      <span className="shortcut-label">{label}</span>
       {badge !== undefined && badge > 0 && <span className="badge">{badge}</span>}
     </button>
   )
 }
 
-function TopBar({ barRef, dayProgress, onEndDay, onRestart }: { barRef: RefObject<HTMLDivElement>; dayProgress: number; onEndDay: () => void; onRestart?: () => void }): JSX.Element {
+function TopBar({ barRef, onEndDay, onRestart }: { barRef: RefObject<HTMLDivElement>; onEndDay: () => void; onRestart?: () => void }): JSX.Element {
   const sim = useGame((s) => s.sim)
   const speed = useGame((s) => s.speed)
   const setSpeed = useGame((s) => s.setSpeed)
   const overtime = isOvertime(sim.tick)
+  const { normalEndMinute, dayStartMinute } = CONTENT.balance.time
+  const elapsed = Math.min(100, 100 * sim.tick / (normalEndMinute - dayStartMinute))
   const day = dayAt(sim.dayIndex)
 
   return (
@@ -203,7 +212,7 @@ function TopBar({ barRef, dayProgress, onEndDay, onRestart }: { barRef: RefObjec
       </span>
       <span className="spacer" />
       <span className="wip" title={t('topbar.wipHint')}>{t('topbar.wip')} {Tasks.wip(sim)} · {t('topbar.open')} {sim.tasks.filter((x) => x.status !== 'closed').length}</span>
-      <span className="speeds" data-tour="speed">
+      <span className="speeds" data-tour="speed" role="group" aria-label={t('tutorial.steps.speed.title')}>
         {CONTENT.balance.time.speeds.map((n) => (
           <button key={n} type="button" aria-pressed={speed === n} title={n === 0 ? t('topbar.pauseHint') : t('topbar.speedHint')}
             aria-label={n === 0 ? t('topbar.pause') : `${n}×`} onClick={() => setSpeed(n)}>
@@ -223,7 +232,8 @@ function TopBar({ barRef, dayProgress, onEndDay, onRestart }: { barRef: RefObjec
         <Icon name="door" size={16} /> {t('topbar.endDay')}
       </button>
       <button type="button" title={t('tutorial.replay')} aria-label={t('tutorial.replay')} onClick={startTutorial}><Icon name="help" size={16} /></button>
-      <div className="sun-strip" style={{ width: `${dayProgress * 100}%` }} />
+      <div className="sun-strip" role="progressbar" aria-label={t('topbar.elapsed')}
+        aria-valuenow={Math.floor(elapsed)} style={{ width: `${elapsed}%` }} />
     </div>
   )
 }

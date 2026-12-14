@@ -105,6 +105,13 @@ export const DRAFT_SLIPS: Readonly<Record<DraftField, DocErrorKind>> = {
   attachment: 'missingAttachment',
 }
 
+/** Устройства, защищающие конкретное поле, а не все реквизиты сразу. */
+export const DRAFT_DEVICES: Readonly<Record<DraftField, string>> = {
+  addressee: 'd_addr',
+  date: 'd_date',
+  attachment: 'd_attach',
+}
+
 export function slipFields(task: Task): DraftField[] {
   const kind = CONTENT.docKindById.get(task.docKindId)
   return kind?.requiredProps.includes('attachments') ? ['addressee', 'date', 'attachment'] : ['addressee', 'date']
@@ -127,6 +134,12 @@ export function asksFor(task: Task, sentence: number | null): boolean {
 
 export function requestSentences(task: Task): number[] {
   return sentencesOf(task.body).map((_, i) => i).filter((i) => asksFor(task, i))
+}
+
+export function canMarkRequest(state: SimState, task: Task): boolean {
+  if (task.status === 'waiting' || task.status === 'closed') return false
+  if (!task.composed) return true
+  return !!state.devices?.some((id) => id === 'd_phrase' || id === 'd_checklist' || id === 'd_double')
 }
 
 /** Основание выбрано и относится к вопросу. Пункт не по теме — тоже возврат. */
@@ -155,6 +168,23 @@ export function stepOf(task: Task, actor: string): RouteStepDef | undefined {
   return CONTENT.docKindById.get(task.docKindId)?.route.find((s) => s.actor === actor)
 }
 
+/** Форма и симуляция используют одни ограничения мастерской. */
+export function allowsBasis(state: SimState, task: Task, regulation: string, clause: string): boolean {
+  if (!state.devices?.includes('d_basis')) return true
+  const kind = CONTENT.docKindById.get(task.docKindId)
+  return kind?.legalBasis === regulation && kind.basisClauses.includes(clause)
+}
+
+export function pinnedStep(state: SimState, task: Task, actor: string): boolean {
+  return !!state.devices?.includes('d_route') && stepOf(task, actor)?.value !== 'waste'
+}
+
+export function sendBlock(state: SimState, task: Task, mods: Modifiers, direct: boolean): 'attachment' | 'route' | null {
+  if (state.devices?.includes('d_attach') && task.errors.some((e) => e.kind === 'missingAttachment')) return 'attachment'
+  if (direct && routeOf(task, mods).some((step) => pinnedStep(state, task, step.actor))) return 'route'
+  return null
+}
+
 /**
  * Маршрут «как принято» для этого документа. Привычные визы, которые отдел отменил
  * («Сокращение визы», «Изменение регламента»), из него уже убраны — по одной на каждое очко routeSteps.
@@ -167,7 +197,11 @@ export function routeOf(task: Task, mods: Modifiers): RouteStepDef[] {
 /** Разметка игрока поверх типового маршрута (узел b3), если он куплен. */
 export function routeMarksOf(state: SimState, task: Task): Readonly<Record<string, RouteMark>> {
   const typical = state.kaizen.unlocks.includes('route.typical') ? state.typicalRoutes[task.docKindId] : undefined
-  return typical ? { ...typical, ...task.routeMarks } : task.routeMarks
+  const marks = typical ? { ...typical, ...task.routeMarks } : task.routeMarks
+  if (!state.devices?.includes('d_route') || task.status === 'waiting' || task.status === 'closed') return marks
+  // Закрепление действует и на старый шаблон, но уже отправленные визы не переписывает.
+  return Object.fromEntries(Object.entries(marks).filter(([actor, mark]) =>
+    mark !== 'waste' || stepOf(task, actor)?.value === 'waste'))
 }
 
 /**
@@ -236,10 +270,7 @@ export function openTasks(state: SimState): Task[] {
   return state.tasks.filter((t) => t.status !== 'closed')
 }
 
-/** WIP — то, что взято в работу или висит на визе (ТЗ §13.3). */
-export function wip(state: SimState): number {
-  return state.tasks.filter((t) => t.status === 'inWork' || t.status === 'waiting' || t.status === 'returned').length
-}
+export { inMyWork, wip } from './wip'
 
 /* ─── Классификация минут (ТЗ §7.1) ───────────────────────────────── */
 

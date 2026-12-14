@@ -61,7 +61,7 @@
       "id": "a8_kanban",
       "branch": "workplace",
       "title": "Личный канбан",
-      "description": "Три столбца на стене: взято, в работе, ждёт ответа. Видно, сколько на самом деле висит.",
+      "description": "Клавиша 4 открывает доску: входящие, в работе, на визе и готовые за сегодня. Задайте предел, сколько дел вести одновременно.",
       "costKP": 24, "costInfluence": 0, "requires": ["a4_folders"], "isStandard": false,
       "effects": [{ "type": "unlock", "what": "ui.kanban" }, { "type": "multiplier", "target": "scanFeed", "value": 0.8 }],
       "trap": {
@@ -164,7 +164,7 @@
       "id": "b8_wiplimit",
       "branch": "process",
       "title": "Ограничение WIP",
-      "description": "Больше шести дел в работе одновременно не берётся. Остальное ждёт в очереди, и это видно.",
+      "description": "Стандарт отдела — до шести дел вместе с теми, что на согласовании. В СЭД можно превысить лимит, но это нарушение стандарта.",
       "costKP": 30, "costInfluence": 0, "requires": ["b6_sop"], "isStandard": true,
       "effects": [{ "type": "flowShaping", "param": "wipLimit", "value": 6 }, { "type": "multiplier", "target": "focusDrain", "value": 0.7 }]
     },

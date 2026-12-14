@@ -132,7 +132,7 @@ export function futureState(steps: readonly VsmStep[], marks: Readonly<Record<st
 }
 
 export function scoreVsm(
-  def: VsmDef,
+  def: { orderWeight: number; steps: readonly Pick<VsmStep, 'id' | 'value'>[] },
   order: readonly string[],
   marks: Readonly<Record<string, ValueMark | undefined>>,
 ): { score: number; order: number; classify: number } {

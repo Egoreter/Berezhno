@@ -1,5 +1,6 @@
-import { t, type GoalDef } from '../content-api'
+import { CONTENT, t, type GoalDef } from '../content-api'
 import { Metrics, overtimeMinutes, type OrderKey, type SimState } from '../sim'
+export { departmentLoad, interventionEffect } from './department'
 
 /**
  * Цели дня (docs/PLAN.md). Одна и та же функция считает и живой стикер на мониторе,
@@ -48,9 +49,11 @@ function atLeast(have: number, min: number): Eval {
 }
 
 /** «Не больше» — решается вечером; нарушено — уже провалено. */
-function atMost(have: number, max: number, final: boolean, label: string): Eval {
-  const failed = have > max
-  return { done: final && !failed, pending: !final && !failed, failed, progress: label }
+function atMost(goal: GoalDef, { sim, final }: GoalContext, have: number, label: string): Eval {
+  const missing = sim.closedToday < num(goal, 'minClosed')
+  const failed = have > num(goal, 'max') || (final && missing)
+  const progress = missing ? `${label} · ${t('goals.noClosed')}` : label
+  return { done: final && !failed, pending: !final && !failed, failed, progress }
 }
 
 const EVALUATORS: Record<GoalDef['type'], (g: GoalDef, c: GoalContext) => Eval> = {
@@ -70,9 +73,9 @@ const EVALUATORS: Record<GoalDef['type'], (g: GoalDef, c: GoalContext) => Eval> 
     return { done: final && share >= min, pending: !final, progress: `${pct(share)} / ${pct(min)}` }
   },
 
-  overtimeMax: (g, { sim, final }) => {
-    const ot = overtimeMinutes(sim.tick)
-    return atMost(ot, num(g, 'max'), final, `${ot} ${t('summary.units.min')}`)
+  overtimeMax: (g, ctx) => {
+    const ot = overtimeMinutes(ctx.sim.tick)
+    return atMost(g, ctx, ot, `${ot} ${t('summary.units.min')}`)
   },
 
   stopwatch: (_g, { sim }) => ({
@@ -104,13 +107,14 @@ const EVALUATORS: Record<GoalDef['type'], (g: GoalDef, c: GoalContext) => Eval> 
 
   namedByStandard: (g, { sim }) => atLeast(sim.files.filter((f) => f.namedByStandard && !f.discarded).length, num(g, 'min', 1)),
 
-  wipMax: (g, { sim, final }) => atMost(sim.maxWipToday, num(g, 'max'), final, `${t('goals.maxWip')} ${sim.maxWipToday}`),
+  wipMax: (g, ctx) => atMost(g, ctx, ctx.sim.maxWipToday, `${t('goals.maxWip')} ${ctx.sim.maxWipToday}`),
 
   routeInsights: (g, { sim }) => atLeast(sim.routeToday.insights, num(g, 'min', 1)),
 
-  relieved: (g, { sim }) => {
+  relieved: (g, { sim, minigames }) => {
     const actor = str(g, 'actor')
     const have = actor ? sim.relievedToday[actor] ?? 0 : Object.values(sim.relievedToday).reduce((a, b) => a + b, 0)
+    if (num(g, 'diagnose') && !minigames['dept']) return atLeast(0, num(g, 'min', 1))
     return atLeast(have, num(g, 'min', 1))
   },
 
@@ -151,4 +155,9 @@ export function evaluateGoals(goals: readonly GoalDef[], ctx: GoalContext): Goal
 
 export function starsOf(statuses: readonly GoalStatus[]): number {
   return statuses.filter((s) => s.done).length
+}
+
+export function freeChallenge(dayIndex: number): GoalDef {
+  const challenges = CONTENT.progression.freeChallenges
+  return challenges[Math.max(0, dayIndex - CONTENT.days.length) % challenges.length]!
 }

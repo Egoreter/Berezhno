@@ -1,0 +1,44 @@
+/* Входящие и очередь: время ожидания рядом с предельным сроком. */
+.deadline { display: inline-flex; align-items: baseline; gap: .3em; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.deadline[data-urgent='true'] { background: var(--marker); color: var(--ink); font-weight: 600; padding-inline: .25em; }
+.deadline[data-overdue='true'] { border-bottom: 2px solid var(--ink); }
+.sed-feed { display: flex; flex-direction: column; height: 100%; min-height: 12em; container: feed / inline-size; }
+.sed-feed .bar { gap: .5em; padding: .6em .8em; }
+.sed-feed .bar input { min-width: min(100%, 12em); }
+.sed-filters { display: flex; flex-wrap: wrap; gap: 3px; margin-left: auto; font-size: .9em; }
+.sed-filters button { padding: .35em .6em; }
+.sed-results { flex: 1; min-height: 6em; overflow: auto; background: var(--sheet); }
+.sed-feed .actions { justify-content: flex-end; gap: .5em; padding: .45em 1em; }
+.sed-feed .actions .hint { margin: 0; }
+.sed-feed .actions .hint:first-child { margin-right: auto; }
+.sed-feed .actions button { padding: 3px 12px; }
+.sed-feed .grid th, .sed-feed .grid td { padding: .55em .65em; }
+.sed-feed .grid .sender { width: 25%; }
+.sed-feed .grid .subject { width: 36%; }
+.sed-feed .grid .deadline { font-size: .9em; white-space: nowrap; }
+.sed-feed .grid [data-status] { font-size: .9em; }
+.sed-feed .grid [data-status='returned'] { color: var(--red); }
+.sed-feed .open-document { display: block; width: 100%; min-height: 2em; font: inherit; text-align: left; background: none; border: 0; padding: 0; color: var(--blue-strong); }
+.sed-feed .grid tr:hover .open-document { background: none; text-decoration: underline; text-underline-offset: .15em; }
+.sed-feed .grid tr:focus-within { outline: 2px solid var(--blue); outline-offset: -2px; }
+.sed-feed .grid tr:focus-within .open-document { outline: none; }
+
+/* Крупный текст и узкие окна: та же строка становится записью в два столбца. */
+@container feed (width < 46em) {
+  .sed-feed .grid, .sed-feed .grid tbody { display: block; }
+  .sed-feed .grid thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .sed-feed .grid tr { display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: .15em .7em; padding: .65em; border-bottom: 1px solid var(--line); }
+  .sed-feed .grid tr td { padding: 0; border: 0; font-size: .86em; overflow-wrap: anywhere; }
+  .sed-feed .grid td.sender, .sed-feed .grid td.subject { grid-column: 1 / -1; width: auto; }
+  .sed-feed .grid td.subject { font-size: 1em; }
+  .sed-feed .grid td:nth-child(5) { grid-row: 1; grid-column: 3; }
+  .sed-feed .grid td[data-status] { grid-column: 1 / -1; }
+  .sed-feed .grid td:first-child::before { content: '№ '; }
+  .sed-feed .grid tr[data-unread='true'] td:first-child { box-shadow: none; }
+  .sed-feed .grid tr[data-unread='true'] { box-shadow: inset 3px 0 0 var(--blue); }
+  .sed-feed .open-document { min-height: 0; }
+}
+@container feed (width < 21em) {
+  .sed-feed .grid tr { display: flex; flex-wrap: wrap; }
+  .sed-feed .bar input[type='text'] { min-width: 0; width: 100%; }
+}

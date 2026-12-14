@@ -78,6 +78,7 @@ export function buildDayMetrics(state: SimState, kpEarned: number, influenceEarn
     va: total > 0 ? value / total : 0,
     wipEnd: wip(state),
     reworks: state.reworksToday,
+    reliefs: Object.values(state.relievedToday).reduce((sum, count) => sum + count, 0),
     closed: state.closedToday,
     arrived: state.arrivedToday,
     overdueCitizens: overdueCount(state),

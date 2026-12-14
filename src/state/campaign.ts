@@ -4,9 +4,12 @@ import { createInitialState, Metrics, type SimState } from '../sim'
 import { useGame } from './store'
 import {
   initialProgress, nextPhase, mergeResult, mergeBestScores, rewardsEarned,
-  type DayResult, type Phase, type Progress,
+  type DayResult, type FlowEvidence, type Phase, type Progress,
 } from '../campaign/progress'
 import { evaluateGoals, starsOf } from '../campaign/goals'
+import { BOARD_LIMIT, hasKanban } from '../campaign/kanban'
+import { departmentLoad, interventionEffect } from '../campaign/department'
+import { shiftOptions, type Option } from '../campaign/choices'
 import type { SaveData } from '../net/save'
 
 /**
@@ -26,7 +29,7 @@ type Store = {
   offline: boolean
   saveState: 'idle' | 'saving' | 'saved' | 'error'
   /** Итоги, посчитанные на входе в фазу итогов: звёзды и награды показываются из них. */
-  lastResult: (DayResult & { day: number; rewardTexts: string[] }) | null
+  lastResult: (DayResult & { day: number }) | null
 
   setUser: (u: User | null) => void
   setMode: (m: Store['mode'], offline?: boolean) => void
@@ -37,7 +40,10 @@ type Store = {
   /** Следующая фаза дня. from — фаза, из которой зовут: повторный вызов (двойной щелчок, StrictMode) ничего не делает. */
   advance: (from: Phase) => void
   recordLesson: (score: number) => void
-  recordMinigame: (id: string, score: number) => void
+  recordMinigame: (id: string, score: number, flow?: FlowEvidence) => void
+  relieveQueue: (actor: string) => void
+  decide: (kind: Option['kind']) => void
+  setTrialLimit: (limit: number) => void
   markEvent: (id: string) => void
   restartDay: () => void
   newCampaign: () => void
@@ -77,7 +83,10 @@ export const useCampaign = create<Store>((set, get) => ({
       return
     }
     useGame.getState().load(save.sim)
-    set({ progress: save.progress, dayStart: save.dayStart, lastResult: null })
+    const day = dayAt(save.sim.dayIndex)
+    const lastResult = day && save.progress.settled && save.progress.phase === 'debrief'
+      ? dayResult(day, save.sim, save.progress) : null
+    set({ progress: save.progress, dayStart: save.dayStart, lastResult })
   },
 
   snapshot: () => {
@@ -98,6 +107,12 @@ export const useCampaign = create<Store>((set, get) => ({
         ...s.progress,
         day: sim.dayIndex,
         phase: day ? nextPhase(day, 'map') : nextFreePhase('map'),
+        previousAttempt: undefined,
+        decision: undefined,
+        trialLimit: undefined,
+        intervention: undefined,
+        lessonFirst: null,
+        lessonAttempts: 0,
         lessonScore: null,
         minigames: {},
         shownEvents: [],
@@ -133,11 +148,49 @@ export const useCampaign = create<Store>((set, get) => ({
     if ((p.lessonScore ?? 0) < pass && score >= pass && CONTENT.progression.lessonPassKp > 0) {
       useGame.getState().dispatch({ t: 'bonusKp', amount: CONTENT.progression.lessonPassKp })
     }
-    set((s) => ({ progress: { ...s.progress, lessonScore: Math.max(score, s.progress.lessonScore ?? 0) } }))
+    set({ progress: {
+      ...p,
+      lessonScore: Math.max(score, p.lessonScore ?? 0),
+      lessonFirst: p.lessonScore === null ? score : p.lessonFirst,
+      lessonAttempts: p.lessonAttempts === undefined && p.lessonScore !== null ? undefined : (p.lessonAttempts ?? 0) + 1,
+    } })
   },
 
-  recordMinigame: (id, score) =>
-    set((s) => ({ progress: { ...s.progress, minigames: { ...s.progress.minigames, [id]: Math.max(score, s.progress.minigames[id] ?? 0) } } })),
+  recordMinigame: (id, score, flow) =>
+    set(({ progress }) => ({ progress: {
+      ...progress,
+      flowEvidence: id === 'vsm' ? flow : progress.flowEvidence,
+      minigames: { ...progress.minigames, [id]: Math.max(score, progress.minigames[id] ?? 0) },
+    } })),
+
+  decide: (kind) => {
+    const { progress } = get()
+    if (progress.phase !== 'work' || progress.decision) return
+    const { sim, dispatch, selectTask, openWindow } = useGame.getState()
+    const option = shiftOptions(sim).find((item) => item.kind === kind)
+    if (!option) return
+    if (option.input) dispatch(option.input)
+    const after = useGame.getState().sim
+    if (option.kind === 'priority') {
+      selectTask(option.input.taskId)
+      openWindow('doc')
+    }
+    const saved = option.kind === 'help' ? interventionEffect(sim, after, option.input.actor).saved : undefined
+    set({ progress: { ...progress, decision: { ...option, spent: after.tick - sim.tick, saved } } })
+  },
+
+  setTrialLimit: (trialLimit) => set((s) => ({ progress: { ...s.progress, trialLimit } })),
+
+  relieveQueue: (actor) => {
+    const { sim, dispatch } = useGame.getState()
+    if (sim.dayOver || !departmentLoad(sim).some((r) => r.actor === actor && r.actionable)) return
+    dispatch({ t: 'relieve', actor })
+    const intervention = interventionEffect(sim, useGame.getState().sim, actor)
+    set(({ progress }) => ({ progress: {
+      ...progress, intervention,
+      minigames: { ...progress.minigames, dept: intervention.correct ? 1 : progress.minigames['dept'] ?? 0 },
+    } }))
+  },
 
   markEvent: (id) =>
     set((s) => (s.progress.shownEvents.includes(id) ? s : { progress: { ...s.progress, shownEvents: [...s.progress.shownEvents, id] } })),
@@ -157,7 +210,12 @@ export const useCampaign = create<Store>((set, get) => ({
     const first = day ? nextPhase(day, 'lesson') : 'work'
     set((s) => ({
       lastResult: null,
-      progress: { ...s.progress, phase: first, minigames: {}, shownEvents: [], settled: false },
+      progress: {
+        ...s.progress, phase: first, minigames: {}, shownEvents: [], settled: false,
+        flowEvidence: day?.mechanics.evening === 'vsm' ? undefined : s.progress.flowEvidence,
+        previousAttempt: s.lastResult ?? s.progress.previousAttempt,
+        trialLimit: undefined, intervention: undefined, decision: undefined,
+      },
     }))
   },
 
@@ -180,29 +238,16 @@ function settleDay(day: DayDef | null): void {
     useCampaign.setState({ lastResult: null })
     return
   }
-  const sim = g.sim
-  const statuses = evaluateGoals(day.goals, { sim, final: true, minigames: progress.minigames, lessonScore: progress.lessonScore })
-  const stars = starsOf(statuses)
-  const rewards = rewardsEarned(day, stars, progress.minigames)
+  const result = dayResult(day, g.sim, progress)
   if (!progress.settled) {
-    for (const r of rewards) {
+    for (const r of rewardsEarned(day, result.stars, progress.minigames)) {
       if (r.grant) g.dispatch({ t: 'grant', nodeId: r.grant })
       if (r.kp) g.dispatch({ t: 'bonusKp', amount: r.kp })
     }
   }
-  const after = useGame.getState().sim
-  const result: DayResult = {
-    stars,
-    goals: Object.fromEntries(statuses.map((st) => [st.id, st.done])),
-    va: Metrics.valueShare(after.minutes),
-    closed: after.tasks.filter((x) => x.closedOnDay === after.dayIndex).length,
-    lessonScore: progress.lessonScore,
-    minigames: progress.minigames,
-    rewards: rewards.map((r) => r.text),
-  }
   const key = String(day.number)
   useCampaign.setState((s) => ({
-    lastResult: { ...result, day: day.number, rewardTexts: result.rewards },
+    lastResult: result,
     progress: {
       ...s.progress,
       settled: true,
@@ -210,6 +255,21 @@ function settleDay(day: DayDef | null): void {
       bestScores: mergeBestScores(s.progress.bestScores, progress.minigames),
     },
   }))
+}
+
+/** Не подменяем текущую попытку рекордом из календаря при загрузке итогов. */
+function dayResult(day: DayDef, sim: SimState, progress: Progress): DayResult & { day: number } {
+  const { lessonScore, lessonFirst, lessonAttempts, minigames } = progress
+  const statuses = evaluateGoals(day.goals, { sim, final: true, minigames, lessonScore })
+  const stars = starsOf(statuses)
+  return {
+    day: day.number, stars, lessonScore, lessonFirst, lessonAttempts, minigames, decision: progress.decision,
+    goals: Object.fromEntries(statuses.map((st) => [st.id, st.done])),
+    va: Metrics.valueShare(sim.minutes), closed: sim.closedToday, minutes: sim.minutes.length,
+    peakWip: sim.maxWipToday, leadDays: Metrics.leadTimeAvg(sim),
+    trialLimit: hasKanban(sim) ? progress.trialLimit ?? BOARD_LIMIT : undefined,
+    rewards: rewardsEarned(day, stars, minigames).map((r) => r.text),
+  }
 }
 
 /** Для тестов и офлайн-сборки: чистая кампания без стора. */

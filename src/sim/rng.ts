@@ -1,3 +1,5 @@
+import type { SimState } from './types'
+
 /**
  * ТЗ §17.4: детерминизм — обязательное требование.
  * xoshiro128** на 32-битной арифметике. Никакого Math.random во всём src/sim.
@@ -99,4 +101,10 @@ export function withStream<T>(
   const rng = makeRng(streams[name])
   const value = fn(rng)
   return [value, { ...streams, [name]: rng.state() }]
+}
+
+/** Изменить только выбранный поток в состоянии симуляции. */
+export function withRng<T>(state: SimState, stream: RngStreamName, fn: (rng: Rng) => T): [T, SimState] {
+  const [value, rng] = withStream(state.rng, stream, fn)
+  return [value, { ...state, rng }]
 }

@@ -8,6 +8,7 @@ import { KaizenHour } from '../ui/KaizenHour'
 import { Icon, Star } from '../art/icons'
 import { Portrait } from '../art/Portrait'
 import { callName, speakerOf } from './Scene'
+import { ShiftReview } from './ShiftReview'
 
 /**
  * Итоги дня — отчёт на бланке: оценка по целям, слова наставника,
@@ -23,7 +24,7 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
   if (!day) {
     return (
       <main className="debrief">
-        <section className="report"><h1>{t('debrief.freeTitle')}</h1><Summary /></section>
+        <section className="report"><h1>{t('debrief.freeTitle')}</h1><ShiftReview sim={sim} progress={progress} /><Summary /></section>
         <footer className="debrief-foot"><button type="button" className="primary big" onClick={() => advance('debrief')} autoFocus>{t('debrief.next')}</button></footer>
       </main>
     )
@@ -59,16 +60,16 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
                 </li>
               ))}
             </ul>
-            {progress.lessonScore !== null && (
+            {progress.lessonScore !== null && (day.kind === 'finale' || progress.lessonFirst == null) && (
               <p className="mono">{t('debrief.lesson')}: {Math.round(progress.lessonScore * 100)} %
                 {progress.lessonScore >= CONTENT.progression.lessonPass && <span className="tag">{t('lesson.pass')}</span>}</p>
             )}
             {best > stars && <p className="hint">{t('debrief.bestKept')} {best} ★</p>}
 
-            {(result?.rewardTexts.length ?? 0) > 0 && (
+            {result && result.rewards.length > 0 && (
               <div className="rewards">
                 <h3>{t('debrief.rewards')}</h3>
-                {result!.rewardTexts.map((r) => <p key={r} className="reward-line"><span className="mini-stamp">{t('debrief.implemented')}</span> {r}</p>)}
+                {result.rewards.map((r) => <p key={r} className="reward-line"><span className="mini-stamp">{t('debrief.implemented')}</span> {r}</p>)}
               </div>
             )}
           </div>
@@ -82,7 +83,10 @@ export function Debrief({ day }: { day: DayDef | null }): JSX.Element {
           </div>
         </div>
 
-        {day.kind === 'work' && <Summary hideDayBar={day.mechanics.hide.includes('dayBar')} />}
+        {day.kind === 'work' && <>
+          <ShiftReview sim={sim} progress={progress} />
+          <Summary hideDayBar={day.mechanics.hide.includes('dayBar')} />
+        </>}
       </section>
 
       <footer className="debrief-foot">

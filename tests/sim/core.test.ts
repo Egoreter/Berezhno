@@ -615,6 +615,16 @@ describe('разбор обращения', () => {
     expect(back.returnReasons).toContain('wrongQuestion')
   })
 
+  it('одно замечание считается возвратом один раз, даже если дело осталось в очереди', () => {
+    const sim = createInitialState({ seed: 3 })
+    const task = sim.tasks[0]!
+    let s = finish(sim, task.id, {})
+    for (let d = 0; d < 5; d++) s = startNextDay(s)
+    expect(s.tasks.find((x) => x.id === task.id)?.status).toBe('returned')
+    expect(s.history.reduce((n, d) => n + d.reworks, 0)).toBe(1)
+    expect(s.reworksToday).toBe(0)
+  })
+
   it('помочь коллеге дольше, чем отмахнуться, но даёт Влияние', () => {
     const base = createInitialState({ seed: 3 })
     const int = { id: 'int_t', kind: 'colleague' as const, fromColleagueId: 'lyuba', citizenId: null, text: '', arrivedMinute: 0, ignorable: false, causesOverdueIfIgnored: false }

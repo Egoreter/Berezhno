@@ -1,0 +1,11 @@
+.def-argument { display: block; font-size: .92em; color: var(--red); margin: .25em 0; }
+.def-argument[data-result='pierce'] { color: var(--green); }
+.def-review h2 { font: 500 1.4em var(--font-head); margin: .5em 0; }
+.def-review p { color: var(--ink-soft); margin: .4em 0; }
+.def-review ol {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24em), 1fr));
+  list-style: none; padding: 0; gap: .75em; line-height: 1.45;
+}
+.def-review li { padding: .8em 1em; background: var(--sheet); border-left: 4px solid var(--red); }
+.def-review li[data-ok='true'] { border-color: var(--green); }
+.def-actions { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }

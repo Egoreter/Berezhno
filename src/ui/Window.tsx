@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { useGame, type WindowId } from '@state/store'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { activeWindow, useGame, type WindowId } from '@state/store'
 import { t } from '../content-api'
 
 /**
- * ТЗ §13.1: окна настоящие — перетаскиваются, перекрываются, сворачиваются.
- * Переключение окон стоит внимания буквально, потому что игрок физически ищет нужное.
- * Требование §19.1: всё проходится с клавиатуры, включая оконный менеджер.
+ * Видно одно окно. При переключении остальные остаются в DOM: не теряем ввод,
+ * прокрутку и вкладки. Заголовок доступен для перемещения и с клавиатуры.
  */
 export function Window({
   id,
@@ -19,6 +18,7 @@ export function Window({
   footer?: ReactNode
 }): JSX.Element | null {
   const win = useGame((s) => s.windows[id])
+  const active = useGame(activeWindow) === id
   const focusWindow = useGame((s) => s.focusWindow)
   const closeWindow = useGame((s) => s.closeWindow)
   const toggleMinimize = useGame((s) => s.toggleMinimize)
@@ -26,6 +26,13 @@ export function Window({
   const resizeWindow = useGame((s) => s.resizeWindow)
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ mode: 'move' | 'size'; dx: number; dy: number } | null>(null)
+
+  useLayoutEffect(() => {
+    if (!active) { drag.current = null; return }
+    if (useGame.getState().tourStep === null) {
+      ref.current?.querySelector<HTMLElement>('.window-title')?.focus({ preventScroll: true })
+    }
+  }, [active, win.z])
 
   const onPointerMove = useCallback(
     (e: PointerEvent) => {
@@ -41,26 +48,30 @@ export function Window({
   )
 
   useEffect(() => {
+    if (!active) return
     const up = (): void => { drag.current = null }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', up)
+    window.addEventListener('blur', up)
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', up)
+      window.removeEventListener('blur', up)
     }
-  }, [onPointerMove])
+  }, [active, onPointerMove])
 
   if (!win.open) return null
 
   const startMove = (e: React.PointerEvent): void => {
-    focusWindow(id)
-    const y = ref.current?.getBoundingClientRect().top ?? win.y
-    drag.current = { mode: 'move', dx: e.clientX - win.x, dy: e.clientY - y }
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return
+    const node = ref.current
+    if (node) drag.current = { mode: 'move', dx: e.clientX - node.offsetLeft, dy: e.clientY - node.offsetTop }
   }
   const startSize = (e: React.PointerEvent): void => {
-    focusWindow(id)
-    const h = ref.current?.offsetHeight ?? win.h
-    drag.current = { mode: 'size', dx: e.clientX - win.w, dy: e.clientY - h }
+    const node = ref.current
+    if (node) drag.current = { mode: 'size', dx: e.clientX - node.offsetWidth, dy: e.clientY - node.offsetHeight }
   }
 
   /** Клавиатурное перемещение и размер: стрелки и Shift+стрелки на заголовке. */
@@ -72,13 +83,16 @@ export function Window({
     const d = map[e.key]
     if (d) {
       e.preventDefault()
-      if (e.altKey) resizeWindow(id, Math.max(320, win.w + d[0]), Math.max(180, win.h + d[1]))
-      else moveWindow(id, Math.max(0, win.x + d[0]), Math.max(46, win.y + d[1]))
+      const node = ref.current
+      const rect = node?.offsetWidth ? { x: node.offsetLeft, y: node.offsetTop, w: node.offsetWidth, h: node.offsetHeight } : win
+      if (e.altKey) resizeWindow(id, Math.max(360, rect.w + d[0]), Math.max(200, rect.h + d[1]))
+      else moveWindow(id, Math.max(0, rect.x + d[0]), Math.max(46, rect.y + d[1]))
     }
     if (e.key === 'Escape') closeWindow(id)
   }
 
-  const top = `max(${win.y}px, var(--topbar-h))`
+  const left = `clamp(var(--desk-left), ${win.x}px, 100% - var(--desk-right) - 420px)`
+  const top = `clamp(var(--desk-top), ${win.y}px, 100% - 340px)`
   return (
     <div
       ref={ref}
@@ -86,13 +100,17 @@ export function Window({
       data-tour={id}
       role="dialog"
       aria-label={title}
+      aria-hidden={!active}
       data-minimized={win.minimized}
-      style={{ left: win.x, top, width: win.w, height: win.h, maxHeight: `calc(100% - ${top} - 8px)`, zIndex: win.z }}
+      style={{ left, top, width: win.w, height: win.h,
+        maxWidth: `calc(100% - ${left} - var(--desk-right))`, maxHeight: `calc(100% - ${top} - 12px)` }}
       onPointerDown={() => focusWindow(id)}
     >
       <div
         className="window-title"
         role="toolbar"
+        aria-label={title}
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Escape"
         tabIndex={0}
         onPointerDown={startMove}
         onKeyDown={onTitleKey}
